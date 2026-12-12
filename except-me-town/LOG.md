@@ -14,3 +14,5 @@
 
 ## Stats notes
 - 2026-12-12 (last 30d): Pet Dragon 2416 views/+5 subs, Dog tricks 1792/+1, Snowman 1484/+3, Team Gobert 1423/+4, Gaming PC 1416/+3. Today's superpower Short has no data yet.
+- 2026-12-12 evening run (20:41 Istanbul): tried the pending level Short again, refused (same daily limit; resets 08:00 UTC = 11:00 Istanbul). No new video, no TTS spent. Next run after the reset uploads it. Note: two daily tasks (16:23, 20:41) but the free plan allows only 1 upload a day.
+- 2026-12-12 evening stats (cached ~4h): Pet Dragon 2416 views/+5 subs, Dog tricks 1792/+1, Snowman 1484/+3, Team Gobert 1423/+4, Gaming PC 1416/+3 (unchanged); superpower Short not reported yet.
