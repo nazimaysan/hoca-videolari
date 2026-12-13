@@ -9,3 +9,12 @@
 - 2026-12-12 evening stats (cached ~4h): Pet Dragon 2416 views/+5 subs, Dog tricks 1792/+1, Snowman 1484/+3, Team Gobert 1423/+4, Gaming PC 1416/+3 (unchanged); superpower Short not reported yet.
 - 2026-12-13 16:23 run: uploaded the pending level Short (dc0yDVLLxnk), no new video, no TTS spent. Today's 1 upload is used; another upload will be refused until 08:00 UTC 2026-12-14.
 - 2026-12-13 stats (last 30d, cached): Pet Dragon 2422 views/+5 subs, Dog tricks 1793/+1, Snowman 1485/+3, Team Gobert 1423/+4, Gaming PC 1417/+3; superpower Short (2ugEhmT68HE) still not reported.
+
+## 2026-12-13 20:41 run (17:41 UTC): new Short made, upload PENDING
+- Upload refused once (Windsor free plan: 1 upload a day, used by the 16:23 run; resets 08:00 UTC 2026-12-14). Not retried. The next run after the reset uploads this file, then adds the video id here. Do not remove the file before that.
+- File: except-me-town/videos/everyones-shadow-copies-them.mp4 (25 s, checked). TTS spent: $0.0068.
+- Topic (now used): everyone's shadow copies them, except mine (it guards me from a dragon).
+- Title: In This Town, Everyone's Shadow Copies Them... Except Mine 👤 #shorts
+- Description: In this town, everyone's shadow copies them. Wave, and it waves. Jump, and it jumps. The mayor danced, and his shadow danced too. Except mine. When I wave, it folds its arms. When I sit down, it walks away. Everyone said my shadow was broken. Then a dragon dove straight at me. I froze. My shadow didn't. It jumped in front and scared the dragon off. It was never broken. It was guarding me. #shorts #roblox #story #exceptme #shadow #animation
+- Tags: roblox, roblox story, except me, in this town, shadow, animation, shorts. category_id 20, made_for_kids false, public.
+- 2026-12-13 17:41 UTC stats (last 30d incl. today, cached ~4h): Pet Dragon 2422 views/+5 subs, Dog tricks 1793/+1, Snowman 1485/+3, Team Gobert 1423/+4, Gaming PC 1417/+3; superpower and level Shorts still not reported.
