@@ -22,3 +22,12 @@
 ## 2026-12-14 16:23 run (13:23 UTC): pending shadow Short UPLOADED
 - 2026-12-14: "In This Town, Everyone's Shadow Copies Them... Except Mine" (it guards me from a dragon) - YouTube Lhp3ecINesQ, public (made 12-13). No new video, no TTS spent (1 upload a day).
 - 2026-12-14 stats (last 30d, Windsor cache): Pet Dragon 2426 views/+5 subs, Dog tricks 1793/+1, Snowman 1485/+3, Gaming PC 1419/+3, Team Gobert 1423/+4. Superpower (2ugEhmT68HE) and level (dc0yDVLLxnk) Shorts are not reported yet, so yesterday's views are unknown.
+
+## 2026-12-14 20:41 run (17:50 UTC): new Short made, upload PENDING
+- Upload tried once, refused (Windsor free plan: 1 upload a day, used by the 16:23 run; resets midnight Pacific = 08:00 UTC 2026-12-15). Not retried. The next run after the reset uploads this file (no new TTS needed), then adds the video id here. Do not remove the file before that.
+- File: except-me-town/videos/everyone-forgets-yesterday.mp4 (22 s, checked). TTS: 423 Fish credits.
+- Topic (now used): everyone forgets yesterday, except me (a page in my book warns me; the mayor tests me).
+- Title: In This Town, Everyone Forgets Yesterday... Except Me 🧠 #shorts
+- Description: In this town, everyone forgets yesterday. Except me. Every morning, the baker asks my name. The mayor gets lost on his own street. My best friend thinks we just met. So I wrote everything in a book. Then I found a page I never wrote. It said, do not let him know you remember. Someone knocked. It was the mayor. He smiled and asked, what did you do yesterday? I said, what is yesterday? So now I act just like them, because #shorts #roblox #story #exceptme #memory #animation
+- Tags: roblox, roblox story, except me, in this town, memory, mystery, animation, shorts. category_id 20, made_for_kids false, public.
+- 2026-12-14 17:41 UTC stats (last 30d incl. today): Pet Dragon 2426 views/+5 subs, Dog tricks 1793/+1, Snowman 1485/+3, Team Gobert 1423/+4, Gaming PC 1419/+3; superpower, level and shadow Shorts not reported yet.
