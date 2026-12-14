@@ -21,3 +21,4 @@
 
 ## 2026-12-14 16:23 run (13:23 UTC): pending shadow Short UPLOADED
 - 2026-12-14: "In This Town, Everyone's Shadow Copies Them... Except Mine" (it guards me from a dragon) - YouTube Lhp3ecINesQ, public (made 12-13). No new video, no TTS spent (1 upload a day).
+- 2026-12-14 stats (last 30d, Windsor cache): Pet Dragon 2426 views/+5 subs, Dog tricks 1793/+1, Snowman 1485/+3, Gaming PC 1419/+3, Team Gobert 1423/+4. Superpower (2ugEhmT68HE) and level (dc0yDVLLxnk) Shorts are not reported yet, so yesterday's views are unknown.
