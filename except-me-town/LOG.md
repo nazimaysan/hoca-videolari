@@ -18,3 +18,6 @@
 - Description: In this town, everyone's shadow copies them. Wave, and it waves. Jump, and it jumps. The mayor danced, and his shadow danced too. Except mine. When I wave, it folds its arms. When I sit down, it walks away. Everyone said my shadow was broken. Then a dragon dove straight at me. I froze. My shadow didn't. It jumped in front and scared the dragon off. It was never broken. It was guarding me. #shorts #roblox #story #exceptme #shadow #animation
 - Tags: roblox, roblox story, except me, in this town, shadow, animation, shorts. category_id 20, made_for_kids false, public.
 - 2026-12-13 17:41 UTC stats (last 30d incl. today, cached ~4h): Pet Dragon 2422 views/+5 subs, Dog tricks 1793/+1, Snowman 1485/+3, Team Gobert 1423/+4, Gaming PC 1417/+3; superpower and level Shorts still not reported.
+
+## 2026-12-14 16:23 run (13:23 UTC): pending shadow Short UPLOADED
+- 2026-12-14: "In This Town, Everyone's Shadow Copies Them... Except Mine" (it guards me from a dragon) - YouTube Lhp3ecINesQ, public (made 12-13). No new video, no TTS spent (1 upload a day).
