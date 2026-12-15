@@ -4,7 +4,6 @@ extends Node3D
 const COURT_LEN := 28.0
 const COURT_WID := 15.0
 const THREE_R := 6.75
-const SAVE_PATH := "user://save.cfg"
 
 const USER_LOOK := {
 	"male": true, "dark_skin": true, "skin_tint": Color(0.68, 0.5, 0.4), "hair": "Hair_Buzzed", "beard": true,
@@ -47,8 +46,12 @@ var points := 0
 var makes := 0
 var shots := 0
 var streak := 0
-var coins := 0
-var best := {}
+var store := Store.new()
+var coins: int:
+	get: return store.coins
+	set(v): store.coins = v
+var _celebrate_pending := false
+var _match_streak := 0
 var _shooter: Player
 var _shot_from := Vector3.ZERO
 var _shot_quality := ""
@@ -61,7 +64,7 @@ var _built_style := ""
 
 func _ready() -> void:
 	randomize()
-	_load()
+	store.load_save()
 	_build_environment()
 	_build_court()
 	arena = Arena.new()
@@ -133,13 +136,15 @@ func _ready() -> void:
 	hud.mute_pressed.connect(_on_mute)
 	hud.start_pressed.connect(_on_start)
 	hud.menu_pressed.connect(_go_menu)
+	hud.shop_pressed.connect(func(): hud.open_shop(store))
+	hud.shop_changed.connect(on_shop_changed)
 	hud.set_coins(coins)
 	hud.set_score(0, 0, 0)
 	hud.set_camera(cam.mode_name())
 	player.set_physics_process(false)
 	_set_cpu_active(false)
 	if OS.get_cmdline_user_args().size() > 0:
-		var names := ["traj", "shot", "hair", "arena", "drive", "mini", "match", "moves", "number", "pose", "skill"]
+		var names := ["traj", "shot", "hair", "arena", "drive", "mini", "match", "moves", "number", "pose", "skill", "dribble", "shop", "celeb"]
 		var pick := "smoke"
 		for n in names:
 			if ("--" + n) in OS.get_cmdline_user_args():
@@ -161,6 +166,12 @@ func _dress_players() -> void:
 	var style := "mini" if mini else "normal"
 	var cpu_look: Dictionary = CPU_LOOKS[randi() % CPU_LOOKS.size()].duplicate()
 	var kit: Array = CPU_KIT[randi() % CPU_KIT.size()]
+	var mine: Color = store.item("jersey").col
+	for tries in 8:
+		var c: Color = kit[0]
+		if Vector3(c.r - mine.r, c.g - mine.g, c.b - mine.b).length() > 0.3:
+			break
+		kit = CPU_KIT[randi() % CPU_KIT.size()]
 	cpu_look["jersey"] = kit[0]
 	cpu_look["shorts"] = kit[0]
 	cpu_look["trim"] = kit[1]
@@ -168,7 +179,7 @@ func _dress_players() -> void:
 	cpu_look["socks"] = Color(0.95, 0.95, 0.95)
 	cpu_look["number"] = str([3, 7, 11, 30, 0][randi() % 5])
 	if _built_style != style:
-		player.setup(USER_LOOK, mini)
+		player.setup(_user_look(), mini)
 	cpu.setup(cpu_look, mini)
 	_built_style = style
 
@@ -187,6 +198,9 @@ func _on_start(m: String, diff: int, is_mini: bool) -> void:
 		mini = is_mini
 		_dress_players()
 	_playing = true
+	player.moves = store.moves()
+	_celebrate_pending = false
+	_match_streak = 0
 	player.set_physics_process(true)
 	player.reset_state()
 	Audio.start_crowd()
@@ -227,14 +241,16 @@ func _on_match_finished(won: bool, u: int, c: int) -> void:
 	coins += reward
 	var key := "wins_%d" % difficulty
 	if won:
-		best[key] = best.get(key, 0) + 1
+		store.best[key] = store.best.get(key, 0) + 1
 	_save()
 	hud.set_coins(coins)
 	Audio.play("buzzer", -2.0)
 	Audio.play("cheer" if won else "applause", -2.0, 0.0)
+	hype("game_over")
 	if won:
 		arena.cheer(1.0)
-		player.athlete.play("Dance", 0.2)
+		var cel := store.celebration()
+		player.celebrate("dance" if cel == "none" else cel, 3.0)
 	hud.show_result(won, u, c, reward)
 
 func _on_camera() -> void:
@@ -375,7 +391,7 @@ func _on_shot_released(quality: String, _timing: float, shooter: Player) -> void
 	match quality:
 		"green":
 			hud.feedback("GREEN!", Hud.GREEN)
-			Audio.play("green", -2.0, 0.0)
+			Audio.play(store.green_sound(), -2.0 if store.green_sound() == "green" else 1.0, 0.0)
 			cam.add_trauma(0.25)
 		"early": hud.feedback("SLIGHTLY EARLY", Color(1, 0.85, 0.4), false)
 		"late": hud.feedback("SLIGHTLY LATE", Color(1, 0.85, 0.4), false)
@@ -435,12 +451,13 @@ func _on_scored(b: Node) -> void:
 		director.on_scored(pts)
 		var mine := _shooter == player
 		if mine:
+			_match_streak += 1
 			hud.feedback("+%d" % pts if _shot_kind != "dunk" else "DUNK!  +2", Hud.ORANGE)
-			if _shot_quality == "green" and is_three:
-				Audio.play("huss_huss", 0.0, 0.0)
+			_score_calls(is_three, _match_streak)
 			Audio.play("cheer" if is_three or _shot_kind == "dunk" else "applause", -6.0, 0.0)
 			arena.cheer(1.0 if is_three else 0.6)
 		else:
+			_match_streak = 0
 			hud.feedback("CPU +%d" % pts, Color(1, 0.4, 0.35), false)
 			Audio.play("applause", -14.0, 0.0)
 		cam.add_trauma(0.25 if mine else 0.05)
@@ -457,8 +474,7 @@ func _on_scored(b: Node) -> void:
 	_save()
 	Audio.play("cheer" if is_three or _shot_kind == "dunk" else "applause", -6.0, 0.0)
 	Audio.play("coin", -4.0, 0.0)
-	if _shot_quality == "green" and is_three:
-		Audio.play("huss_huss", 0.0, 0.0)
+	_score_calls(is_three, streak)
 	var msg := "+%d" % pts
 	if streak == 3:
 		msg = "HEATING UP!"
@@ -469,6 +485,19 @@ func _on_scored(b: Node) -> void:
 	cam.add_trauma(0.35 if is_three else 0.15)
 	arena.cheer(1.0 if (is_three or streak >= 3 or _shot_kind == "dunk") else 0.5)
 	_update_hud()
+
+## Announcer calls and the celebration after one of the user's buckets.
+func _score_calls(is_three: bool, run: int) -> void:
+	if _shot_kind == "dunk":
+		hype("posterized")
+	elif _shot_kind == "layup" and _shooter.contest > 0.35:
+		hype("and_one")
+	elif run == 3:
+		hype("cooking")
+	elif run == 5 or run == 8:
+		hype("too_easy")
+	if (is_three or _shot_kind == "dunk") and store.celebration() != "none":
+		_celebrate_pending = true
 
 func _on_ball_bounced(strength: float, on_rim: bool) -> void:
 	var db := linear_to_db(clampf(strength / 8.0, 0.15, 1.0))
@@ -489,6 +518,11 @@ func _physics_process(delta: float) -> void:
 	player.cam_basis = cam.global_transform.basis
 	player.input_move = hud.move
 	player.input_sprint = hud.sprint
+	if _celebrate_pending and mode == "match" and director.phase != "pause":
+		_celebrate_pending = false
+	if _celebrate_pending and player.state == Player.State.MOVE and player.is_on_floor():
+		_celebrate_pending = false
+		player.celebrate(store.celebration(), 1.4)
 	if player.state == Player.State.GATHER:
 		_on_meter(true, player.meter, player.green_lo, player.green_hi)
 	if mode == "match":
@@ -528,14 +562,25 @@ func _return_ball() -> void:
 
 # --- save -----------------------------------------------------------------------------
 
-func _load() -> void:
-	var cf := ConfigFile.new()
-	if cf.load(SAVE_PATH) == OK:
-		coins = cf.get_value("player", "coins", 0)
-		best = cf.get_value("player", "best", {})
-
 func _save() -> void:
-	var cf := ConfigFile.new()
-	cf.set_value("player", "coins", coins)
-	cf.set_value("player", "best", best)
-	cf.save(SAVE_PATH)
+	store.save()
+
+## Announcer shout, if the Hype Man is equipped.
+func hype(name_: String) -> void:
+	if store.hype_on():
+		Audio.play("v_" + name_, 1.0, 0.0)
+
+func _user_look() -> Dictionary:
+	var look := USER_LOOK.duplicate()
+	var js := store.item("jersey")
+	look["jersey"] = js.col
+	look["shorts"] = js.col
+	look["trim"] = js.trim
+	look["shoes"] = store.item("shoes").col
+	return look
+
+## Called by the shop after something was bought or equipped.
+func on_shop_changed() -> void:
+	hud.set_coins(store.coins)
+	_built_style = ""
+	_dress_players()

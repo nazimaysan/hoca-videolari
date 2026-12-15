@@ -10,3 +10,5 @@ whistle 538422 Rosa-Orenes256 | http://creativecommons.org/publicdomain/zero/1.0
 buzzer 54047 guitarguy1985 | http://creativecommons.org/publicdomain/zero/1.0/
 squeak 88502 shakaharu | http://creativecommons.org/publicdomain/zero/1.0/
 coin 242857 plasterbrain | http://creativecommons.org/publicdomain/zero/1.0/
+Freesound (CC0): buy.ogg = #209578, deny.ogg = #419023, unlock.ogg = #495002, ooh.ogg = #870650
+Announcer voices (voice/*.ogg): generated with Fish Audio TTS ("Energetic Male" voice).

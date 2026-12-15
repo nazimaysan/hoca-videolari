@@ -10,6 +10,8 @@ signal camera_pressed
 signal start_pressed(mode: String, difficulty: int, mini: bool)
 signal menu_pressed
 signal mute_pressed
+signal shop_pressed
+signal shop_changed
 
 const ORANGE := Color(1.0, 0.48, 0.1)
 const BLUE := Color(0.12, 0.31, 0.62)
@@ -58,6 +60,7 @@ var _mode_btns := {}
 var _diff_btns: Array[Button] = []
 var _style_btns: Array[Button] = []
 var _diff_row: Control
+var shop: ShopUI
 
 func _ready() -> void:
 	font_display = load("res://assets/fonts/BarlowCondensed-ExtraBold.ttf")
@@ -268,9 +271,19 @@ func _build_menu() -> void:
 	var play := _button("PLAY", ORANGE)
 	play.add_theme_font_size_override("font_size", 48)
 	play.custom_minimum_size = Vector2(300, 84)
-	play.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	play.pressed.connect(_on_play)
-	box.add_child(play)
+	var bottom := HBoxContainer.new()
+	bottom.alignment = BoxContainer.ALIGNMENT_CENTER
+	bottom.add_theme_constant_override("separation", 18)
+	box.add_child(bottom)
+	var shop_btn := _button("SHOP", Hud.PURPLE)
+	shop_btn.add_theme_font_size_override("font_size", 40)
+	shop_btn.custom_minimum_size = Vector2(200, 84)
+	shop_btn.pressed.connect(func():
+		Audio.play("click", -6.0)
+		shop_pressed.emit())
+	bottom.add_child(shop_btn)
+	bottom.add_child(play)
 	_refresh_menu()
 	_build_result()
 
@@ -353,7 +366,7 @@ func _on_play() -> void:
 	var tw := create_tween()
 	tw.tween_property(_menu, "modulate:a", 0.0, 0.3)
 	tw.tween_callback(func(): _menu.visible = false)
-	_hint.text = "HOLD SHOOT  •  RELEASE IN THE GREEN" if _sel_mode == "shootaround" else "FIRST TO 11  •  SKILL = CROSSOVER  •  HOLD SKILL = SPIN"
+	_hint.text = "HOLD SHOOT  •  RELEASE IN THE GREEN" if _sel_mode == "shootaround" else "FIRST TO 11  •  TAP SKILL = CROSSOVER  •  MORE MOVES IN THE SHOP"
 	_hint.visible = true
 	get_tree().create_timer(6.0).timeout.connect(func(): _hint.visible = false)
 	start_pressed.emit(_sel_mode, _sel_diff, _sel_mini)
@@ -383,7 +396,16 @@ func set_action(label: String, offense: bool) -> void:
 		_pad.queue_redraw()
 
 func menu_open() -> bool:
-	return _menu.visible or _result.visible
+	return _menu.visible or _result.visible or (shop != null and shop.visible)
+
+func open_shop(s: Store) -> void:
+	if shop == null:
+		shop = ShopUI.new()
+		_root.add_child(shop)
+		shop.build(self, s)
+		shop.changed.connect(func(): shop_changed.emit())
+		shop.closed.connect(func(): set_coins(s.coins))
+	shop.open()
 
 # --- state from the game -------------------------------------------------------
 

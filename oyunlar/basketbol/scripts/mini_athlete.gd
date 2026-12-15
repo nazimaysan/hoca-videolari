@@ -10,7 +10,7 @@ const MODELS := {
 	"feminine": "res://assets/mini/character-feminine.glb",
 }
 const ANIMS := {"Idle": "idle", "Jog_Fwd": "run", "Sprint": "run", "Jump": "jump", "Jump_Start": "jump",
-	"Jump_Land": "idle", "Walk": "walk", "Shoot": "shoot", "Crouch": "crouch", "Hit": "crouch", "Punch_Jab": "shoot", "Dance": "idle"}
+	"Jump_Land": "idle", "Walk": "walk", "Shoot": "shoot", "Crouch": "crouch", "Hit": "crouch", "Punch_Jab": "shoot", "Dance": "idle", "Crouch_Fwd": "crouch", "Crouch_Idle": "crouch"}
 const SCALE := 0.36
 
 static var _lib: AnimationLibrary

@@ -10,7 +10,11 @@ const FILES := {
 	"cheer": "cheer.ogg", "applause": "applause.ogg", "coin": "coin.ogg",
 	"huss_huss": "huss_huss.ogg",
 	"green": "green.wav", "tick": "tick.wav", "click": "click.wav", "miss": "miss.wav",
+	"buy": "buy.ogg", "deny": "deny.ogg", "unlock": "unlock.ogg", "ooh": "ooh.ogg",
 }
+## Announcer shouts in assets/audio/voice, played as "v_<name>".
+const VOICES := ["green", "splash", "cash", "bang", "money", "nothing_but_net", "too_easy", "ankle_breaker",
+	"get_outta_here", "rejected", "posterized", "and_one", "cooking", "game_over"]
 
 var muted := false
 var _streams := {}
@@ -20,6 +24,8 @@ var _crowd: AudioStreamPlayer
 func _ready() -> void:
 	for k in FILES:
 		_streams[k] = load("res://assets/audio/" + FILES[k])
+	for v in VOICES:
+		_streams["v_" + v] = load("res://assets/audio/voice/%s.ogg" % v)
 	for i in 10:
 		var p := AudioStreamPlayer.new()
 		add_child(p)
@@ -44,7 +50,13 @@ func set_muted(m: bool) -> void:
 	else:
 		_crowd.play()
 
+## Recent keys, for tests.
+var history: Array[String] = []
+
 func play(key: String, db := 0.0, pitch_jitter := 0.04) -> void:
+	history.append(key)
+	if history.size() > 64:
+		history.remove_at(0)
 	if muted or not _streams.has(key):
 		return
 	var p: AudioStreamPlayer = null

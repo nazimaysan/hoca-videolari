@@ -112,6 +112,8 @@ func on_skill(p: Player, n: String) -> void:
 	if d.length() < 1.9 and d.normalized().dot(user.dir_to_hoop()) > 0.0 and randf() < ANKLE_P[difficulty]:
 		cpu.stun(1.0)
 		main.hud.feedback("ANKLES!", Hud.ORANGE)
+		Audio.play("ooh", -4.0, 0.0)
+		main.hype("ankle_breaker")
 		Audio.play("cheer", -4.0, 0.0)
 		main.arena.cheer(1.0)
 		main.cam.add_trauma(0.2)
@@ -165,6 +167,8 @@ func _try_block(p: Player) -> bool:
 	last_shooter = 1 - team_of(p)
 	_phase_t = 0.0
 	main.hud.feedback("BLOCKED!", Hud.ORANGE if p == user else Color(1, 0.4, 0.35))
+	if p == user:
+		main.hype("rejected" if randf() < 0.5 else "get_outta_here")
 	Audio.play("cheer", -4.0, 0.0)
 	main.arena.cheer(1.0)
 	main.cam.add_trauma(0.3)

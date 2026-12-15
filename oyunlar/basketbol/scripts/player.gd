@@ -17,7 +17,7 @@ const GRAVITY := 9.8
 const METER_TIME := 0.85
 const FINISH_RANGE := 3.3
 
-enum State { MOVE, GATHER, JUMP, LAND, SKILL, FINISH, HANG, STUN, LUNGE, BLOCK }
+enum State { MOVE, GATHER, JUMP, LAND, SKILL, FINISH, HANG, STUN, LUNGE, BLOCK, CELEBRATE }
 
 const SKILL_TIME := {"crossover": 0.32, "behind_back": 0.36, "spin": 0.5, "stepback": 0.42, "euro": 0.5}
 
@@ -57,6 +57,11 @@ var _finish_target := Vector3.ZERO
 var _stun_t := 0.0
 var _lunge_dir := Vector3.ZERO
 var _attempt_sent := false
+var _celebrate_t := 0.0
+var _celebrate_len := 0.0
+var _celebrate_kind := ""
+## Skill moves this player may use (the user unlocks them in the shop; the CPU has all).
+var moves := {"crossover": true, "behind_back": true, "spin": true, "stepback": true, "euro": true}
 
 func _ready() -> void:
 	var cs := CollisionShape3D.new()
@@ -123,6 +128,7 @@ func reset_state() -> void:
 	meter = 0.0
 	velocity = Vector3.ZERO
 	athlete.rotation = Vector3.ZERO
+	athlete.position = Vector3.ZERO
 	athlete.shot_pose.influence = 0.0
 	athlete.shot_pose.pose = "shot"
 	meter_changed.emit(false, 0.0, green_lo, green_hi)
@@ -150,7 +156,8 @@ func shoot_pressed(from_touch := false) -> void:
 		_start_finish("dunk" if (allow_dunk and driving and d < 2.7) else "layup")
 		return
 	_held_by_touch = from_touch
-	athlete.rotation.z = 0.0
+	athlete.rotation = Vector3.ZERO
+	athlete.shot_pose.pose = "shot"
 	state = State.GATHER
 	meter = 0.0
 	_shoot_held = true
@@ -193,23 +200,45 @@ func defend_pressed(blocking := false) -> void:
 func skill_tap() -> void:
 	if not has_ball:
 		return
-	if state == State.SKILL and skill == "crossover" and _skill_t < 0.3:
+	if state == State.SKILL and skill == "crossover" and _skill_t < 0.3 and moves.get("behind_back", false):
 		_start_skill("behind_back")
 		return
 	if state != State.MOVE or not is_on_floor():
 		return
 	var fwd := _move_dir()
 	var facing := global_transform.basis.z
-	if fwd.length() > 0.3 and fwd.dot(facing) < -0.4:
+	if fwd.length() > 0.3 and fwd.dot(facing) < -0.4 and moves.get("stepback", false):
 		_start_skill("stepback")
-	elif (input_sprint or flat_speed() > JOG * 0.85) and distance_to_hoop() < 5.0:
+	elif (input_sprint or flat_speed() > JOG * 0.85) and distance_to_hoop() < 5.0 and moves.get("euro", false):
 		_start_skill("euro")
 	else:
 		_start_skill("crossover")
 
 func skill_hold() -> void:
 	if has_ball and state == State.MOVE and is_on_floor():
-		_start_skill("spin")
+		_start_skill("spin" if moves.get("spin", false) else "crossover")
+
+## Celebration after a big shot or a win: kind is a ShotPose pose name or "dance".
+func celebrate(kind: String, time := 1.4) -> void:
+	if kind == "" or kind == "none":
+		return
+	state = State.CELEBRATE
+	_celebrate_t = 0.0
+	_celebrate_len = time
+	_celebrate_kind = kind
+	_shoot_held = false
+	velocity.x = 0.0
+	velocity.z = 0.0
+	athlete.rotation = Vector3.ZERO
+	athlete.shot_pose.influence = 0.0
+	if kind == "dance":
+		athlete.play("Dance", 0.2)
+	else:
+		athlete.shot_pose.pose = kind
+		athlete.play("Idle", 0.2)
+
+func is_celebrating() -> bool:
+	return state == State.CELEBRATE
 
 func stun(time := 1.0) -> void:
 	state = State.STUN
@@ -266,12 +295,18 @@ func _start_skill(n: String) -> void:
 	_skill_side = right * -_hand     # move toward the new hand's side
 	if n == "euro":
 		_skill_side = _skill_dir.cross(Vector3.UP).normalized() * (1.0 if randf() < 0.5 else -1.0)
+	if n == "stepback":
+		velocity.y = 2.3 * sqrt(body_scale)
+		athlete.play("Jump_Start", 0.06, 1.4)
 	Audio.play("squeak_%d" % (randi() % 2 + 1), -3.0, 0.1)
 	skill_used.emit(n)
 
 func _start_finish(kind: String) -> void:
 	state = State.FINISH
 	finish_kind = kind
+	athlete.rotation = Vector3.ZERO
+	athlete.shot_pose.pose = "shot"
+	athlete.shot_pose.influence = 0.0
 	_jump_t = 0.0
 	_released = false
 	_shoot_held = false
@@ -317,6 +352,8 @@ func _physics_process(delta: float) -> void:
 			_lunge(delta)
 		State.BLOCK:
 			_block(delta)
+		State.CELEBRATE:
+			_celebrate(delta)
 	if state != State.HANG and not is_on_floor():
 		velocity.y -= GRAVITY * delta
 	move_and_slide()
@@ -375,8 +412,16 @@ func _move(delta: float) -> void:
 			athlete.play("Jog_Fwd", 0.2, clampf(hv.length() / JOG, 0.6, 1.2))
 	else:
 		athlete.play("Idle", 0.25)
-	athlete.shot_pose.influence = move_toward(athlete.shot_pose.influence, 0.0, delta * 5.0)
+	if has_ball:
+		# Dribbling stance: hand on the ball, slight forward lean.
+		athlete.shot_pose.pose = "dribble"
+		athlete.shot_pose.influence = move_toward(athlete.shot_pose.influence, 1.0, delta * 6.0)
+		athlete.rotation.x = move_toward(athlete.rotation.x, 0.08 + minf(hv.length(), SPRINT) * 0.012, delta * 1.5)
+	else:
+		athlete.shot_pose.influence = move_toward(athlete.shot_pose.influence, 0.0, delta * 5.0)
+		athlete.rotation.x = move_toward(athlete.rotation.x, 0.0, delta * 1.5)
 	athlete.rotation.z = move_toward(athlete.rotation.z, 0.0, delta * 2.0)
+	athlete.rotation.y = move_toward(athlete.rotation.y, 0.0, delta * 4.0)
 	if not world_input and has_ball and Input.is_key_pressed(KEY_SPACE) and not _shoot_held:
 		shoot_pressed()
 
@@ -435,33 +480,47 @@ func _skill(delta: float) -> void:
 	var p := clampf(_skill_t / dur, 0.0, 1.0)
 	var fwd_speed := maxf(flat_speed(), 2.5)
 	var hv := Vector3.ZERO
+	var bell := sin(p * PI)
+	athlete.shot_pose.pose = "dribble"
+	athlete.shot_pose.influence = move_toward(athlete.shot_pose.influence, 1.0, delta * 12.0)
+	var lean_side := _skill_side.dot(-global_transform.basis.x)
 	match skill:
 		"crossover", "behind_back":
 			var burst := 4.6 * (1.0 - p)
 			hv = _skill_dir * minf(fwd_speed, 4.0) * 0.6 + _skill_side * burst
-			athlete.rotation.z = sin(p * PI) * 0.22 * (_skill_side.dot(-global_transform.basis.x))
-			athlete.play("Jog_Fwd", 0.15, 1.1)
+			# Low, wide stance; sell the fake one way, then push off the other.
+			athlete.play("Jog_Fwd", 0.1, 1.5)
+			athlete.rotation.z = sin(p * PI * 1.6 - 0.6) * 0.3 * lean_side
+			athlete.rotation.x = 0.16 + 0.1 * bell
+			if skill == "behind_back":
+				athlete.rotation.y = -bell * 0.45 * lean_side
 		"spin":
 			var spin_dir := -_hand
 			rotation.y += TAU / dur * delta * spin_dir
 			hv = _skill_dir * 4.2
-			athlete.play("Jog_Fwd", 0.15, 1.3)
+			athlete.play("Jog_Fwd", 0.1, 1.7)
+			athlete.rotation.x = 0.1 + 0.12 * bell
+			athlete.rotation.z = -0.15 * bell * spin_dir
 		"stepback":
 			var back := -dir_to_hoop()
 			hv = back * 5.6 * (1.0 - p)
 			_face_hoop(delta, 18.0)
-			athlete.play("Jog_Fwd", 0.12, -1.0)
+			if p > 0.55:
+				athlete.play("Jump_Land", 0.08)
+			athlete.rotation.x = -0.22 * bell
 		"euro":
 			var side := _skill_side * (1.0 if p < 0.5 else -1.0)
 			hv = _skill_dir * 3.4 + side * 3.6
-			athlete.rotation.z = sin(p * TAU) * 0.2
-			athlete.play("Sprint", 0.15, 1.0)
+			athlete.rotation.z = sin(p * TAU) * 0.32 * lean_side
+			athlete.rotation.x = 0.18
+			athlete.play("Sprint", 0.12, 0.9)
 	velocity.x = hv.x
 	velocity.z = hv.z
 	if skill != "spin" and skill != "stepback" and hv.length() > 0.5:
 		rotation.y = lerp_angle(rotation.y, atan2(_skill_dir.x, _skill_dir.z), 1.0 - exp(-10.0 * delta))
 	if p >= 1.0:
 		athlete.rotation.z = 0.0
+		athlete.rotation.y = 0.0
 		if skill in ["crossover", "behind_back", "spin"]:
 			_hand = -_hand
 		if skill == "stepback":
@@ -502,6 +561,18 @@ func _hang(delta: float) -> void:
 		finish_kind = "drop"
 		_jump_t = 0.35
 		velocity = -dir_to_hoop() * 1.2
+
+func _celebrate(delta: float) -> void:
+	_celebrate_t += delta
+	velocity.x = move_toward(velocity.x, 0, 20 * delta)
+	velocity.z = move_toward(velocity.z, 0, 20 * delta)
+	if _celebrate_kind != "dance":
+		athlete.shot_pose.influence = clampf(minf(_celebrate_t / 0.2, (_celebrate_len - _celebrate_t) / 0.25), 0.0, 1.0)
+		athlete.shot_pose.phase = fmod(_celebrate_t, 1.0)
+	if _celebrate_t >= _celebrate_len:
+		state = State.MOVE
+		athlete.shot_pose.influence = 0.0
+		athlete.shot_pose.pose = "shot"
 
 func _stunned(delta: float) -> void:
 	_stun_t -= delta
@@ -558,8 +629,9 @@ func _update_ball(delta: float) -> void:
 	var s := body_scale
 	var fwd := global_transform.basis.z
 	var right := -global_transform.basis.x
+	athlete.shot_pose.ball_world = ball.global_position
 	match state:
-		State.MOVE, State.STUN, State.LAND:
+		State.MOVE, State.STUN, State.LAND, State.CELEBRATE:
 			var speed := flat_speed()
 			var rate := 7.5 + speed * 0.9
 			_dribble_t += delta * rate
