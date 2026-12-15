@@ -7,12 +7,28 @@ extends SkeletonModifier3D
 var phase := 0.0
 ## Rename humanoid bones for rigs with other names (Mini mode).
 var bone_map := {}
+## "shot" (default), "reach" (steal) or "block".
+var pose := "shot"
 
 func _process_modification() -> void:
 	var sk := get_skeleton()
 	if sk == null:
 		return
 	var p := clampf(phase, 0.0, 1.0)
+	if pose == "reach":
+		# Steal: lean in and stab the right hand down at the ball, left arm out for balance.
+		_aim(sk, "RightUpperArm", Vector3(-0.15, -0.25, 1.0))
+		_aim(sk, "RightLowerArm", Vector3(-0.05, -0.45, 1.0))
+		_aim(sk, "RightHand", Vector3(0.0, -0.6, 1.0))
+		_aim(sk, "LeftUpperArm", Vector3(0.8, -0.3, 0.4))
+		return
+	if pose == "block":
+		# Block: both arms straight up, slightly forward.
+		for side in [["Right", -0.12], ["Left", 0.12]]:
+			_aim(sk, side[0] + "UpperArm", Vector3(side[1], 1.0, 0.18))
+			_aim(sk, side[0] + "LowerArm", Vector3(side[1] * 0.5, 1.0, 0.22))
+			_aim(sk, side[0] + "Hand", Vector3(0.0, 1.0, 0.1))
+		return
 	# Shooting (right) arm: elbow under the ball, then extend up and snap the wrist.
 	_aim(sk, "RightUpperArm", Vector3(-0.25, 0.45, 0.85).lerp(Vector3(-0.12, 0.9, 0.42), p))
 	_aim(sk, "RightLowerArm", Vector3(0.18, 0.95, -0.15).lerp(Vector3(-0.02, 0.85, 0.52), p))

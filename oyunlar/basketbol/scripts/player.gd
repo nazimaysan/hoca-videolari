@@ -101,8 +101,8 @@ func _attach_number(look: Dictionary, mini: bool) -> void:
 	var inv := rest.basis.orthonormalized().inverse()
 	var font: Font = load("res://assets/fonts/BarlowCondensed-ExtraBold.ttf")
 	var trim: Color = look.get("trim", Color.WHITE)
-	var spots := [[Vector3(0, 0.02, 0.17) if not mini else Vector3(0, -0.02, 0.15), 0.0, 0.0011],
-		[Vector3(0, 0.04, -0.15) if not mini else Vector3(0, 0.0, -0.13), PI, 0.0016]]
+	var spots := [[Vector3(0, 0.02, 0.2) if not mini else Vector3(0, -0.02, 0.15), 0.0, 0.0011],
+		[Vector3(0, 0.04, -0.185) if not mini else Vector3(0, 0.0, -0.13), PI, 0.0016]]
 	for sp in spots:
 		var l := Label3D.new()
 		l.text = num
@@ -124,6 +124,7 @@ func reset_state() -> void:
 	velocity = Vector3.ZERO
 	athlete.rotation = Vector3.ZERO
 	athlete.shot_pose.influence = 0.0
+	athlete.shot_pose.pose = "shot"
 	meter_changed.emit(false, 0.0, green_lo, green_hi)
 
 # --- actions ----------------------------------------------------------------------
@@ -169,7 +170,8 @@ func defend_pressed(blocking := false) -> void:
 		state = State.BLOCK
 		_jump_t = 0.0
 		_attempt_sent = false
-		velocity.y = 4.0 * sqrt(body_scale)
+		velocity.y = 4.6 * sqrt(body_scale)
+		athlete.shot_pose.pose = "block"
 		athlete.play("Jump_Start", 0.06)
 		Audio.play("squeak_%d" % (randi() % 2 + 1), -4.0)
 	else:
@@ -177,7 +179,16 @@ func defend_pressed(blocking := false) -> void:
 		_jump_t = 0.0
 		_attempt_sent = false
 		_lunge_dir = global_transform.basis.z
-		athlete.play("Punch_Jab", 0.08, 1.4)
+		if ball and not ball.held:
+			pass
+		elif ball:
+			var to_b := ball.global_position - global_position
+			to_b.y = 0
+			if to_b.length() > 0.2:
+				_lunge_dir = to_b.normalized()
+				rotation.y = atan2(_lunge_dir.x, _lunge_dir.z)
+		athlete.shot_pose.pose = "reach"
+		athlete.play("Jog_Fwd", 0.1, 0.6)
 
 func skill_tap() -> void:
 	if not has_ball:
@@ -406,6 +417,7 @@ func _jump(delta: float) -> void:
 
 func _to_land() -> void:
 	state = State.LAND
+	athlete.rotation.x = 0.0
 	_jump_t = 0.0
 	athlete.play("Jump_Land", 0.05)
 
@@ -504,11 +516,18 @@ func _lunge(delta: float) -> void:
 	var k := 1.0 - clampf(_jump_t / 0.35, 0.0, 1.0)
 	velocity.x = _lunge_dir.x * 4.0 * k
 	velocity.z = _lunge_dir.z * 4.0 * k
+	# Reach in and pull back.
+	var r := sin(clampf(_jump_t / 0.45, 0.0, 1.0) * PI)
+	athlete.shot_pose.influence = r
+	athlete.rotation.x = 0.18 * r
 	if not _attempt_sent and _jump_t > 0.12:
 		_attempt_sent = true
 		steal_attempt.emit()
 	if _jump_t > 0.45:
 		state = State.MOVE
+		athlete.rotation.x = 0.0
+		athlete.shot_pose.influence = 0.0
+		athlete.shot_pose.pose = "shot"
 
 func _block(delta: float) -> void:
 	_jump_t += delta
@@ -523,6 +542,7 @@ func _block(delta: float) -> void:
 		block_attempt.emit()
 	if _jump_t > 0.3 and is_on_floor():
 		_to_land()
+		athlete.shot_pose.pose = "shot"
 
 func hand_point() -> Vector3:
 	## Highest hand position (arms up), used for blocks and dunks.

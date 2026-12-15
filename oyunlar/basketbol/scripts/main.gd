@@ -119,7 +119,13 @@ func _ready() -> void:
 
 	hud = Hud.new()
 	add_child(hud)
-	hud.shoot_down.connect(func(): if _playing: player.shoot_pressed(true))
+	hud.shoot_down.connect(func():
+		if not _playing:
+			return
+		if not player.has_ball and mode == "match":
+			player.defend_pressed(_block_time())
+		else:
+			player.shoot_pressed(true))
 	hud.shoot_up.connect(func(): player.shoot_released())
 	hud.skill_tap.connect(func(): if _playing: player.skill_tap())
 	hud.skill_hold.connect(func(): if _playing: player.skill_hold())
@@ -133,7 +139,7 @@ func _ready() -> void:
 	player.set_physics_process(false)
 	_set_cpu_active(false)
 	if OS.get_cmdline_user_args().size() > 0:
-		var names := ["traj", "shot", "hair", "arena", "drive", "mini", "match", "moves", "number"]
+		var names := ["traj", "shot", "hair", "arena", "drive", "mini", "match", "moves", "number", "pose", "skill"]
 		var pick := "smoke"
 		for n in names:
 			if ("--" + n) in OS.get_cmdline_user_args():
@@ -202,6 +208,10 @@ func _on_start(m: String, diff: int, is_mini: bool) -> void:
 		player.give_ball()
 		_update_hud()
 	cam.snap()
+
+## On defence the action button blocks when the CPU is shooting or attacking the rim.
+func _block_time() -> bool:
+	return cpu.is_shooting() or (cpu.has_ball and cpu.distance_to_hoop() < 2.6)
 
 func _go_menu() -> void:
 	_playing = false
@@ -484,7 +494,7 @@ func _physics_process(delta: float) -> void:
 	if mode == "match":
 		var label := "SHOOT"
 		if not player.has_ball:
-			label = "BLOCK" if cpu.is_shooting() else "STEAL"
+			label = "BLOCK" if _block_time() else "STEAL"
 		hud.set_action(label, player.has_ball)
 		arena.set_match(director.score[0], director.score[1])
 		return

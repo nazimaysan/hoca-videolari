@@ -465,6 +465,10 @@ func _input(event: InputEvent) -> void:
 			if _hit(shoot_rect(), e.position) and _shoot_touch < 0:
 				_shoot_touch = e.index
 				shoot_down.emit()
+			elif _hit(skill_rect(), e.position) and _skill_touch < 0:
+				_skill_touch = e.index
+				_skill_t = 0.0
+				_skill_fired = false
 			elif _hit(sprint_rect(), e.position) and _sprint_touch < 0:
 				_sprint_touch = e.index
 				sprint = true
@@ -476,6 +480,10 @@ func _input(event: InputEvent) -> void:
 			if e.index == _shoot_touch:
 				_shoot_touch = -1
 				shoot_up.emit()
+			elif e.index == _skill_touch:
+				_skill_touch = -1
+				if not _skill_fired:
+					skill_tap.emit()
 			elif e.index == _sprint_touch:
 				_sprint_touch = -1
 				sprint = false

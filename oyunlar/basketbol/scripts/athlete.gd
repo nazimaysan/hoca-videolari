@@ -17,6 +17,7 @@ const HAIR := ["Hair_Buzzed", "Hair_SimpleParted", "Hair_Long", "Hair_Buns", "Ha
 
 static var _anim_lib: AnimationLibrary
 static var _shader: Shader
+static var _cloth_shader: Shader
 
 var skeleton: Skeleton3D
 var anim: AnimationPlayer
@@ -73,6 +74,88 @@ func _dress(look: Dictionary, male: bool) -> void:
 		m.set_shader_parameter("shoe_col", look.get("shoes", Color(0.95, 0.95, 0.95)))
 		m.set_shader_parameter("sock_col", look.get("socks", Color(0.95, 0.95, 0.95)))
 		mi.material_override = m
+		_add_shells(mi, mesh_out, look, male)
+
+## Loose jersey and shorts: copies of the body's torso / hip triangles pushed out along the
+## normals, skinned to the same skeleton, with trim on the armholes, neck and hems.
+func _add_shells(body: MeshInstance3D, mesh: ArrayMesh, look: Dictionary, male: bool) -> void:
+	if _cloth_shader == null:
+		_cloth_shader = load("res://scripts/cloth.gdshader")
+	var chest_w := 0.175 if male else 0.16
+	for part in ["jersey", "shorts"]:
+		var out := ArrayMesh.new()
+		for si in mesh.get_surface_count():
+			var arrays := mesh.surface_get_arrays(si)
+			var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+			var norms: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+			var idx: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+			var keep := PackedByteArray()
+			keep.resize(verts.size())
+			for i in verts.size():
+				var v := verts[i]
+				var ax := absf(v.x)
+				var k := false
+				if part == "jersey":
+					if v.y > 0.92 and v.y < 1.47:
+						var in_torso := ax < chest_w or (ax < chest_w + 0.045 and v.y < 1.33)
+						var neckline := v.y > 1.4 and ax < 0.075 and v.z > -0.02
+						k = in_torso and not neckline
+				else:
+					k = v.y > 0.5 and v.y < 1.06 and ax < 0.3
+				keep[i] = 1 if k else 0
+			var new_idx := PackedInt32Array()
+			var edge_count := {}
+			for t in range(0, idx.size(), 3):
+				var a := idx[t]
+				var b := idx[t + 1]
+				var c := idx[t + 2]
+				if keep[a] and keep[b] and keep[c]:
+					new_idx.append_array([a, b, c])
+					for e in [[a, b], [b, c], [c, a]]:
+						var key := Vector2i(mini(e[0], e[1]), maxi(e[0], e[1]))
+						edge_count[key] = edge_count.get(key, 0) + 1
+			if new_idx.is_empty():
+				continue
+			var cols := PackedColorArray()
+			cols.resize(verts.size())
+			cols.fill(Color(0, 0, 0, 0))
+			for key in edge_count:
+				if edge_count[key] == 1:
+					for vi in [key.x, key.y]:
+						var y: float = verts[vi].y
+						var trim_here: bool = (part == "jersey" and y > 1.2) or (part == "shorts" and y < 0.7)
+						if trim_here:
+							cols[vi] = Color(1, 0, 0, 0)
+			var moved := PackedVector3Array()
+			moved.resize(verts.size())
+			for i in verts.size():
+				var v := verts[i]
+				var off := 0.016
+				if part == "jersey":
+					off += maxf(1.15 - v.y, 0.0) * 0.09
+				else:
+					off = 0.02 + maxf(0.78 - v.y, 0.0) * 0.16
+				moved[i] = v + norms[i] * off
+			arrays[Mesh.ARRAY_VERTEX] = moved
+			arrays[Mesh.ARRAY_COLOR] = cols
+			arrays[Mesh.ARRAY_INDEX] = new_idx
+			arrays[Mesh.ARRAY_TANGENT] = null
+			var fmt: int = mesh.surface_get_format(si) & ~Mesh.ARRAY_FORMAT_TANGENT & ~Mesh.ARRAY_FLAG_COMPRESS_ATTRIBUTES
+			out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, fmt | Mesh.ARRAY_FORMAT_COLOR)
+		if out.get_surface_count() == 0:
+			continue
+		var shell := MeshInstance3D.new()
+		shell.name = "Cloth_" + part
+		shell.mesh = out
+		body.get_parent().add_child(shell)
+		shell.transform = body.transform
+		shell.skin = body.skin
+		shell.skeleton = shell.get_path_to(skeleton)
+		var m := ShaderMaterial.new()
+		m.shader = _cloth_shader
+		m.set_shader_parameter("cloth_col", look.get(part, Color(0.12, 0.31, 0.62)))
+		m.set_shader_parameter("trim_col", look.get("trim", Color.WHITE))
+		shell.material_override = m
 
 ## Per-vertex cloth masks from the T-pose: r = jersey, g = shorts, b = shoes, a = socks.
 func _cloth_masks(verts: PackedVector3Array, male: bool) -> PackedColorArray:
