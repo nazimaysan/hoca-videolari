@@ -1,14 +1,18 @@
 ; Engine configuration file.
-; Basketbol oyunu - 1. asama
+; Court Kings - stage 1
 
 config_version=5
 
 [application]
 
-config/name="Smac Sokagi"
-config/description="3D basketbol: sut bari, kamera modlari, gercekci oyuncular."
+config/name="Court Kings"
+config/description="3D basketball: shot meter, camera modes, realistic players."
 run/main_scene="res://scenes/main.tscn"
 config/features=PackedStringArray("4.7", "Mobile")
+
+[autoload]
+
+Audio="*res://scripts/audio.gd"
 
 [display]
 

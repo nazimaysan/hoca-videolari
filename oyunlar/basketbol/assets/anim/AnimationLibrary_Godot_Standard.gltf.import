@@ -3,7 +3,7 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://d1glpbw4itnb8"
+uid="uid://dg4qctn28mqlr"
 path="res://.godot/imported/AnimationLibrary_Godot_Standard.gltf-9f8a500d8d61161a9f4d8aafca6b81ab.scn"
 
 [deps]
@@ -42,7 +42,7 @@ materials/extract_path=""
 _subresources={
 "nodes": {
 "PATH:Rig/Skeleton3D": {
-"retarget/bone_map": Resource("res://retarget/bonemap_animasyon.tres"),
+"retarget/bone_map": Resource("res://retarget/bonemap_animation.tres"),
 "retarget/rest_fixer/fix_silhouette/enable": true
 }
 }
