@@ -41,6 +41,9 @@ func _ready() -> void:
 	m.roughness = 0.75
 	mi.material_override = m
 	add_child(mi)
+	# Layer 3 (value 4): the player never collides with the ball, so he can't ride it.
+	collision_layer = 4
+	collision_mask = 1
 	body_entered.connect(_on_body_entered)
 	hold()
 

@@ -79,7 +79,7 @@ func _ready() -> void:
 	hud.set_camera(cam.mode_name())
 	player.set_physics_process(false)
 	if OS.get_cmdline_user_args().size() > 0:
-		var t: Node = load("res://tests/%s_node.gd" % ("traj" if "--traj" in OS.get_cmdline_user_args() else ("shot" if "--shot" in OS.get_cmdline_user_args() else ("hair" if "--hair" in OS.get_cmdline_user_args() else ("arena" if "--arena" in OS.get_cmdline_user_args() else "smoke"))))).new()
+		var t: Node = load("res://tests/%s_node.gd" % ("traj" if "--traj" in OS.get_cmdline_user_args() else ("shot" if "--shot" in OS.get_cmdline_user_args() else ("hair" if "--hair" in OS.get_cmdline_user_args() else ("arena" if "--arena" in OS.get_cmdline_user_args() else ("drive" if "--drive" in OS.get_cmdline_user_args() else "smoke")))))).new()
 		t.set("main", self)
 		add_child(t)
 	await get_tree().process_frame

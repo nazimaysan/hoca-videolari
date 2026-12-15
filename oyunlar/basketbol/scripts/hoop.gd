@@ -153,6 +153,7 @@ func _build_sensor() -> void:
 	cs.shape = cyl
 	area.add_child(cs)
 	add_child(area)
+	area.collision_mask = 1 | 4
 	area.body_entered.connect(_on_body_entered)
 
 func _on_body_entered(body: Node) -> void:

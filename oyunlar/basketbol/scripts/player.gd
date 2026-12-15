@@ -43,6 +43,8 @@ func _ready() -> void:
 	add_child(cs)
 	collision_layer = 2
 	collision_mask = 1
+	platform_on_leave = CharacterBody3D.PLATFORM_ON_LEAVE_DO_NOTHING
+	floor_snap_length = 0.3
 
 func setup(look: Dictionary) -> void:
 	athlete = Athlete.new()
@@ -105,6 +107,10 @@ func _physics_process(delta: float) -> void:
 	if not is_on_floor():
 		velocity.y -= GRAVITY * delta
 	move_and_slide()
+	# Safety net: never let the player end up in the air or off the court.
+	if global_position.y > 2.5 or global_position.y < -1.0:
+		global_position.y = 0.0
+		velocity = Vector3.ZERO
 	_update_ball(delta)
 
 func _read_input() -> Vector2:
