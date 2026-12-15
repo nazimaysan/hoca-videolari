@@ -144,7 +144,7 @@ func _ready() -> void:
 	player.set_physics_process(false)
 	_set_cpu_active(false)
 	if OS.get_cmdline_user_args().size() > 0:
-		var names := ["traj", "shot", "hair", "arena", "drive", "mini", "match", "moves", "number", "pose", "skill", "dribble", "shop", "celeb"]
+		var names := ["traj", "shot", "hair", "arena", "drive", "mini", "match", "moves", "number", "pose", "skill", "dribble", "shop", "celeb", "reb", "block"]
 		var pick := "smoke"
 		for n in names:
 			if ("--" + n) in OS.get_cmdline_user_args():

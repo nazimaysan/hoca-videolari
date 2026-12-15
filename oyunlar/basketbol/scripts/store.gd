@@ -26,7 +26,7 @@ const ITEMS := {
 	"gc_huss": {"cat": "green_call", "name": "HUSS HUSS", "price": 500, "sound": "huss_huss"},
 	# Hype man: shouts on ankle breaks, dunks, blocks, streaks and the final buzzer.
 	"an_off": {"cat": "announcer", "name": "OFF", "price": 0, "sound": ""},
-	"an_hype": {"cat": "announcer", "name": "HYPE MAN", "price": 600, "sound": "v_ankle_breaker"},
+	"an_hype": {"cat": "announcer", "name": "HYPE MAN", "price": 0, "sound": "v_ankle_breaker"},
 	# Skill moves.
 	"mv_crossover": {"cat": "moves", "name": "CROSSOVER", "price": 0, "move": "crossover", "how": "TAP SKILL"},
 	"mv_behind_back": {"cat": "moves", "name": "BEHIND THE BACK", "price": 250, "move": "behind_back", "how": "TAP SKILL TWICE"},
@@ -57,7 +57,7 @@ const ITEMS := {
 }
 
 ## Default equipped item per category (all free).
-const DEFAULTS := {"green_call": "gc_ding", "announcer": "an_off", "celebration": "cel_none",
+const DEFAULTS := {"green_call": "gc_ding", "announcer": "an_hype", "celebration": "cel_none",
 	"jersey": "js_royal", "shoes": "sh_orange"}
 
 var coins := 0
@@ -77,6 +77,9 @@ func load_save() -> void:
 		for k in eq:
 			if ITEMS.has(eq[k]) and is_owned(eq[k]):
 				equipped[k] = eq[k]
+		# v2: the Hype Man became free and on by default.
+		if int(cf.get_value("shop", "version", 1)) < 2:
+			equipped["announcer"] = "an_hype"
 
 func save() -> void:
 	var cf := ConfigFile.new()
@@ -84,6 +87,7 @@ func save() -> void:
 	cf.set_value("player", "best", best)
 	cf.set_value("shop", "owned", owned.keys())
 	cf.set_value("shop", "equipped", equipped)
+	cf.set_value("shop", "version", 2)
 	cf.save(SAVE_PATH)
 
 func is_owned(id: String) -> bool:

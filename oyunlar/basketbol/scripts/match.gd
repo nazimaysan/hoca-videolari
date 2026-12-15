@@ -10,7 +10,7 @@ const GAME_TIME := 180.0
 const SHOT_CLOCK := 24.0
 const ANKLE_P := [0.55, 0.42, 0.3]
 const CPU_STEAL := [0.12, 0.19, 0.27]
-const CPU_BLOCK := [0.3, 0.4, 0.5]
+const CPU_BLOCK := [0.2, 0.3, 0.4]
 
 var main: Node
 var user: Player
@@ -91,6 +91,8 @@ func _turnover(to_team: int, msg: String, delay := 0.7) -> void:
 
 ## Rebound counts per team [user, cpu], for balancing.
 var oreb := [0, 0]
+var blocks := [0, 0]
+var jumpers := [0, 0]
 var dreb := [0, 0]
 
 func on_shot(shooter: Player) -> void:
@@ -98,6 +100,7 @@ func on_shot(shooter: Player) -> void:
 	last_shooter = team_of(shooter)
 	_phase_t = 0.0
 	brain.on_shot(shooter == cpu)
+	jumpers[last_shooter] += 1
 
 func on_scored(pts: int) -> void:
 	score[last_shooter] += pts
@@ -142,35 +145,51 @@ func on_steal_attempt(p: Player) -> void:
 		_turnover(team_of(p), "STEAL!")
 		main.arena.cheer(0.7)
 
+## After a block the blocked shooter cannot grab the loose ball straight away.
+var _block_roll := 1.0
+var _grab_lock: Player
+var _grab_lock_t := 0.0
+
 func on_block_attempt(p: Player) -> void:
 	_block_watch = p
 	_block_t = 0.35
+	_block_roll = randf()   # one roll per jump, not one per frame
 
 func _try_block(p: Player) -> bool:
 	var shooter := player_of(1 - team_of(p))
 	var hp := p.hand_point()
-	var near := Vector2(hp.x - shooter.global_position.x, hp.z - shooter.global_position.z).length() < 1.35
+	var near := Vector2(hp.x - shooter.global_position.x, hp.z - shooter.global_position.z).length() < 1.2
 	if not near:
+		return false
+	# The blocker has to be between the shooter and the rim.
+	var to_blocker := p.global_position - shooter.global_position
+	to_blocker.y = 0
+	if to_blocker.length() > 0.2 and to_blocker.normalized().dot(shooter.dir_to_hoop()) < 0.2:
 		return false
 	var chance: float = 0.55 if p == user else CPU_BLOCK[difficulty]
 	if shooter.state == Player.State.FINISH and shooter.finish_kind == "dunk":
 		chance *= 0.5
 	if shooter.has_ball and shooter.is_shooting():
-		if randf() >= chance:
+		if _block_roll >= chance:
 			return false
 		shooter.cancel_shot()
 	elif ball.in_shot and ball.global_position.distance_to(hp) < 0.9 and ball.linear_velocity.y > 0.0:
-		if randf() >= chance:
+		if _block_roll >= chance:
 			return false
 	else:
 		return false
+	# Swat it hard to the side, away from the shooter's hands.
 	var away := (ball.global_position - hoop.rim_center)
 	away.y = 0
 	away = away.normalized() if away.length() > 0.1 else Vector3(-1, 0, 0)
-	ball.launch(away * 4.0 + Vector3(randf_range(-1.5, 1.5), 1.0, randf_range(-1.5, 1.5)), false, hoop.rim_center)
+	var side := away.cross(Vector3.UP) * (1.0 if randf() < 0.5 else -1.0)
+	ball.launch(side * randf_range(5.0, 6.5) + away * 2.5 + Vector3(0, 1.5, 0), false, hoop.rim_center)
 	phase = "loose"
 	last_shooter = 1 - team_of(p)
 	_phase_t = 0.0
+	_grab_lock = shooter
+	_grab_lock_t = 1.0
+	blocks[team_of(p)] += 1
 	main.hud.feedback("BLOCKED!", Hud.ORANGE if p == user else Color(1, 0.4, 0.35))
 	if p == user:
 		main.hype("rejected" if randf() < 0.5 else "get_outta_here")
@@ -224,6 +243,7 @@ func _physics_process(delta: float) -> void:
 		_block_t -= delta
 		if _try_block(_block_watch):
 			_block_t = 0.0
+	_grab_lock_t -= delta
 	if phase == "shot" or phase == "loose":
 		_phase_t += delta
 		if phase == "shot" and _phase_t > 0.5 and not main.shot_scored() and ball.global_position.y < Hoop.RIM_H - 0.3 and ball.linear_velocity.y < 0.0:
@@ -254,7 +274,7 @@ func _rebound() -> void:
 	for p in [user, cpu]:
 		dist[p] = Vector2(bp.x - p.global_position.x, bp.z - p.global_position.z).length()
 	for p in [user, cpu]:
-		if p.is_busy():
+		if p.is_busy() or (p == _grab_lock and _grab_lock_t > 0.0):
 			continue
 		var reach: float = 2.2 * p.body_scale
 		var r := 1.05 if p == user else 0.75
@@ -270,7 +290,8 @@ func _rebound() -> void:
 				phase = "live"
 				possession = t
 				shot_clock = maxf(shot_clock, 14.0)
-				main.hud.feedback("OFFENSIVE BOARD", Color.WHITE, false)
+				if _grab_lock_t < -1.0:
+					main.hud.feedback("OFFENSIVE BOARD", Color.WHITE, false)
 			else:
 				dreb[t] += 1
 				_turnover(t, "REBOUND", 0.5)
