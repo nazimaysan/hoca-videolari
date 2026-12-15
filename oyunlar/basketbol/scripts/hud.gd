@@ -4,14 +4,19 @@ extends CanvasLayer
 
 signal shoot_down
 signal shoot_up
+signal skill_tap
+signal skill_hold
 signal camera_pressed
-signal play_pressed
+signal start_pressed(mode: String, difficulty: int, mini: bool)
+signal menu_pressed
 signal mute_pressed
 
 const ORANGE := Color(1.0, 0.48, 0.1)
 const BLUE := Color(0.12, 0.31, 0.62)
 const NAVY := Color(0.08, 0.13, 0.24)
 const GREEN := Color(0.24, 0.86, 0.43)
+const PURPLE := Color(0.5, 0.28, 0.78)
+const RED := Color(0.85, 0.22, 0.22)
 
 var move := Vector2.ZERO
 var sprint := false
@@ -34,6 +39,25 @@ var _joy_touch := -1
 var _joy_center := Vector2.ZERO
 var _shoot_touch := -1
 var _sprint_touch := -1
+var _skill_touch := -1
+var _skill_t := 0.0
+var _skill_fired := false
+var action_label := "SHOOT"
+var action_offense := true
+var match_mode := false
+var _score_box: Control
+var _match_box: Control
+var _match_lbl: Label
+var _clock_lbl: Label
+var _shot_lbl: Label
+var _result: Control
+var _sel_mode := "shootaround"
+var _sel_diff := 1
+var _sel_mini := false
+var _mode_btns := {}
+var _diff_btns: Array[Button] = []
+var _style_btns: Array[Button] = []
+var _diff_row: Control
 
 func _ready() -> void:
 	font_display = load("res://assets/fonts/BarlowCondensed-ExtraBold.ttf")
@@ -108,6 +132,7 @@ func _build_top_bar() -> void:
 	score_box.add_theme_stylebox_override("panel", _pill(Color(0.04, 0.07, 0.13, 0.82), 14))
 	score_box.position = Vector2(24, 20)
 	_root.add_child(score_box)
+	_score_box = score_box
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", -6)
 	score_box.add_child(v)
@@ -143,31 +168,102 @@ func _build_top_bar() -> void:
 	h.add_child(coin)
 	_coin_lbl = _label("0", 32, Color(1.0, 0.85, 0.3), font_display)
 	h.add_child(_coin_lbl)
+	# Back to menu.
+	var mb := _button("MENU", Color(0.2, 0.24, 0.33))
+	mb.add_theme_font_size_override("font_size", 22)
+	mb.position = Vector2(24, 124)
+	mb.pressed.connect(func():
+		Audio.play("click", -6.0)
+		menu_pressed.emit())
+	_root.add_child(mb)
+	# Match scoreboard (top centre).
+	_match_box = PanelContainer.new()
+	_match_box.add_theme_stylebox_override("panel", _pill(Color(0.04, 0.07, 0.13, 0.88), 14))
+	_match_box.position = Vector2(24, 16)
+	_match_box.size = Vector2(380, 90)
+	_match_box.visible = false
+	_root.add_child(_match_box)
+	var mv := VBoxContainer.new()
+	mv.add_theme_constant_override("separation", -8)
+	_match_box.add_child(mv)
+	_match_lbl = _label("YOU 0  -  0 CPU", 44, Color.WHITE, font_display)
+	_match_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	mv.add_child(_match_lbl)
+	var ch := HBoxContainer.new()
+	ch.alignment = BoxContainer.ALIGNMENT_CENTER
+	ch.add_theme_constant_override("separation", 28)
+	mv.add_child(ch)
+	_clock_lbl = _label("3:00", 28, Color(0.8, 0.85, 0.95), font_display)
+	ch.add_child(_clock_lbl)
+	_shot_lbl = _label("24", 28, ORANGE, font_display)
+	ch.add_child(_shot_lbl)
 
 func _build_menu() -> void:
 	_menu = ColorRect.new()
-	(_menu as ColorRect).color = Color(0.03, 0.05, 0.1, 0.72)
+	(_menu as ColorRect).color = Color(0.03, 0.05, 0.1, 0.78)
 	_menu.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_root.add_child(_menu)
 	var box := VBoxContainer.new()
 	box.set_anchors_preset(Control.PRESET_CENTER)
-	box.position = Vector2(-320, -200)
-	box.size = Vector2(640, 400)
+	box.position = Vector2(-360, -330)
+	box.size = Vector2(720, 660)
 	box.alignment = BoxContainer.ALIGNMENT_CENTER
-	box.add_theme_constant_override("separation", 6)
+	box.add_theme_constant_override("separation", 10)
 	_menu.add_child(box)
-	var t1 := _label("COURT", 150, ORANGE, font_display)
-	var t2 := _label("KINGS", 96, Color.WHITE, font_display)
+	var t1 := _label("COURT", 130, ORANGE, font_display)
+	var t2 := _label("KINGS", 84, Color.WHITE, font_display)
 	for t in [t1, t2]:
 		t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		t.add_theme_constant_override("outline_size", 12)
 		t.add_theme_color_override("font_outline_color", NAVY)
 		box.add_child(t)
-	var sub := _label("SHOOTAROUND  •  NORMAL MODE", 26, Color(0.8, 0.85, 0.95), font_body)
-	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	box.add_child(sub)
+	box.add_child(_row_label("GAME MODE"))
+	var modes := HBoxContainer.new()
+	modes.alignment = BoxContainer.ALIGNMENT_CENTER
+	modes.add_theme_constant_override("separation", 14)
+	box.add_child(modes)
+	for m in [["shootaround", "SHOOTAROUND"], ["match", "1v1 VS CPU"]]:
+		var b := _button(m[1], BLUE)
+		b.custom_minimum_size = Vector2(250, 60)
+		b.pressed.connect(func():
+			_sel_mode = m[0]
+			Audio.play("click", -6.0)
+			_refresh_menu())
+		modes.add_child(b)
+		_mode_btns[m[0]] = b
+	_diff_row = VBoxContainer.new()
+	_diff_row.add_theme_constant_override("separation", 6)
+	box.add_child(_diff_row)
+	_diff_row.add_child(_row_label("CPU LEVEL"))
+	var diffs := HBoxContainer.new()
+	diffs.alignment = BoxContainer.ALIGNMENT_CENTER
+	diffs.add_theme_constant_override("separation", 12)
+	_diff_row.add_child(diffs)
+	for i in 3:
+		var b := _button(["EASY", "MEDIUM", "HARD"][i], BLUE)
+		b.custom_minimum_size = Vector2(160, 54)
+		b.pressed.connect(func():
+			_sel_diff = i
+			Audio.play("click", -6.0)
+			_refresh_menu())
+		diffs.add_child(b)
+		_diff_btns.append(b)
+	box.add_child(_row_label("STYLE"))
+	var styles := HBoxContainer.new()
+	styles.alignment = BoxContainer.ALIGNMENT_CENTER
+	styles.add_theme_constant_override("separation", 12)
+	box.add_child(styles)
+	for i in 2:
+		var b := _button(["NORMAL", "MINI"][i], BLUE)
+		b.custom_minimum_size = Vector2(200, 54)
+		b.pressed.connect(func():
+			_sel_mini = i == 1
+			Audio.play("click", -6.0)
+			_refresh_menu())
+		styles.add_child(b)
+		_style_btns.append(b)
 	var spacer := Control.new()
-	spacer.custom_minimum_size = Vector2(0, 24)
+	spacer.custom_minimum_size = Vector2(0, 8)
 	box.add_child(spacer)
 	var play := _button("PLAY", ORANGE)
 	play.add_theme_font_size_override("font_size", 48)
@@ -175,20 +271,119 @@ func _build_menu() -> void:
 	play.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	play.pressed.connect(_on_play)
 	box.add_child(play)
-	var mini := _label("MINI MODE  •  COMING SOON", 22, Color(0.6, 0.65, 0.75), font_body)
-	mini.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	box.add_child(mini)
+	_refresh_menu()
+	_build_result()
+
+func _row_label(t: String) -> Label:
+	var l := _label(t, 22, Color(0.7, 0.76, 0.88), font_body)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	return l
+
+func _style_sel(b: Button, on: bool) -> void:
+	var col := ORANGE if on else Color(0.16, 0.2, 0.3)
+	for st in ["normal", "hover", "focus"]:
+		b.add_theme_stylebox_override(st, _pill(col, 22))
+
+func _refresh_menu() -> void:
+	for k in _mode_btns:
+		_style_sel(_mode_btns[k], k == _sel_mode)
+	for i in _diff_btns.size():
+		_style_sel(_diff_btns[i], i == _sel_diff)
+	for i in _style_btns.size():
+		_style_sel(_style_btns[i], (i == 1) == _sel_mini)
+	_diff_row.modulate.a = 1.0 if _sel_mode == "match" else 0.35
+
+func _build_result() -> void:
+	_result = ColorRect.new()
+	(_result as ColorRect).color = Color(0.03, 0.05, 0.1, 0.8)
+	_result.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_result.visible = false
+	_root.add_child(_result)
+
+func show_result(won: bool, you: int, cpu: int, reward: int) -> void:
+	for c in _result.get_children():
+		c.queue_free()
+	var box := VBoxContainer.new()
+	box.set_anchors_preset(Control.PRESET_CENTER)
+	box.position = Vector2(-320, -230)
+	box.size = Vector2(640, 460)
+	box.alignment = BoxContainer.ALIGNMENT_CENTER
+	box.add_theme_constant_override("separation", 12)
+	_result.add_child(box)
+	var head := _label("YOU WIN!" if won else "CPU WINS", 120, ORANGE if won else Color(0.9, 0.9, 0.95), font_display)
+	head.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	head.add_theme_constant_override("outline_size", 12)
+	head.add_theme_color_override("font_outline_color", NAVY)
+	box.add_child(head)
+	var sc := _label("%d  -  %d" % [you, cpu], 72, Color.WHITE, font_display)
+	sc.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	box.add_child(sc)
+	var rw := HBoxContainer.new()
+	rw.alignment = BoxContainer.ALIGNMENT_CENTER
+	rw.add_theme_constant_override("separation", 12)
+	box.add_child(rw)
+	var coin := CoinIcon.new()
+	coin.custom_minimum_size = Vector2(44, 44)
+	coin.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	rw.add_child(coin)
+	rw.add_child(_label("+%d" % reward, 56, Color(1.0, 0.85, 0.3), font_display))
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 16)
+	box.add_child(row)
+	var again := _button("PLAY AGAIN", ORANGE)
+	again.custom_minimum_size = Vector2(240, 70)
+	again.pressed.connect(func():
+		_result.visible = false
+		Audio.play("whistle", -4.0)
+		start_pressed.emit(_sel_mode, _sel_diff, _sel_mini))
+	row.add_child(again)
+	var menu := _button("MENU", BLUE)
+	menu.custom_minimum_size = Vector2(200, 70)
+	menu.pressed.connect(func():
+		_result.visible = false
+		menu_pressed.emit())
+	row.add_child(menu)
+	_result.visible = true
+	_result.modulate.a = 0.0
+	create_tween().tween_property(_result, "modulate:a", 1.0, 0.35)
 
 func _on_play() -> void:
 	Audio.play("whistle", -4.0)
 	var tw := create_tween()
 	tw.tween_property(_menu, "modulate:a", 0.0, 0.3)
 	tw.tween_callback(func(): _menu.visible = false)
+	_hint.text = "HOLD SHOOT  •  RELEASE IN THE GREEN" if _sel_mode == "shootaround" else "FIRST TO 11  •  SKILL = CROSSOVER  •  HOLD SKILL = SPIN"
 	_hint.visible = true
-	play_pressed.emit()
+	get_tree().create_timer(6.0).timeout.connect(func(): _hint.visible = false)
+	start_pressed.emit(_sel_mode, _sel_diff, _sel_mini)
+
+func open_menu() -> void:
+	_menu.visible = true
+	_menu.modulate.a = 1.0
+	_result.visible = false
+	_meter.visible = false
+	set_match_mode(false)
+
+func set_match_mode(on: bool) -> void:
+	match_mode = on
+	_match_box.visible = on
+	_score_box.visible = not on
+
+func set_match(you: int, cpu: int, clock: float, shot: float) -> void:
+	_match_lbl.text = "YOU %d  -  %d CPU" % [you, cpu]
+	var c := int(ceil(clock))
+	_clock_lbl.text = "%d:%02d" % [c / 60, c % 60]
+	_shot_lbl.text = str(int(ceil(shot)))
+
+func set_action(label: String, offense: bool) -> void:
+	if label != action_label or offense != action_offense:
+		action_label = label
+		action_offense = offense
+		_pad.queue_redraw()
 
 func menu_open() -> bool:
-	return _menu.visible
+	return _menu.visible or _result.visible
 
 # --- state from the game -------------------------------------------------------
 
@@ -214,6 +409,8 @@ func _thousands(n: int) -> String:
 	return s + out
 
 func show_meter(active: bool, value: float, lo: float, hi: float, screen_pos: Vector2) -> void:
+	if not active and not _meter.visible:
+		return
 	_meter.visible = active or _meter.flash > 0.0
 	_meter.value = value
 	_meter.lo = lo
@@ -242,6 +439,10 @@ func shoot_rect() -> Dictionary:
 	var vp := _root.get_viewport_rect().size
 	return {"c": Vector2(vp.x - 150, vp.y - 150), "r": 92.0}
 
+func skill_rect() -> Dictionary:
+	var vp := _root.get_viewport_rect().size
+	return {"c": Vector2(vp.x - 300, vp.y - 265), "r": 58.0}
+
 func sprint_rect() -> Dictionary:
 	var vp := _root.get_viewport_rect().size
 	return {"c": Vector2(vp.x - 330, vp.y - 95), "r": 62.0}
@@ -256,7 +457,7 @@ func _hit(d: Dictionary, p: Vector2) -> bool:
 	return p.distance_to(d.c) <= d.r * 1.15
 
 func _input(event: InputEvent) -> void:
-	if _menu.visible:
+	if menu_open():
 		return
 	if event is InputEventScreenTouch:
 		var e := event as InputEventScreenTouch
@@ -289,6 +490,13 @@ func _input(event: InputEvent) -> void:
 			_pad.queue_redraw()
 
 func _process(delta: float) -> void:
+	if not menu_open():
+		_pad.queue_redraw()
+	if _skill_touch >= 0 and not _skill_fired:
+		_skill_t += delta
+		if _skill_t > 0.28:
+			_skill_fired = true
+			skill_hold.emit()
 	if _meter.flash > 0.0:
 		_meter.flash -= delta
 		_meter.queue_redraw()
@@ -307,9 +515,14 @@ class PadOverlay extends Control:
 		draw_arc(c, 80, 0, TAU, 48, Color(1, 1, 1, 0.35), 3.0, true)
 		draw_circle(c + hud.move * 80.0, 34, Color(1, 1, 1, 0.55 if hud.joy_active() else 0.3))
 		var s := hud.shoot_rect()
-		draw_circle(s.c, s.r, Color(Hud.ORANGE, 0.92))
+		draw_circle(s.c, s.r, Color(Hud.ORANGE if hud.action_offense else Hud.RED, 0.92))
 		draw_arc(s.c, s.r, 0, TAU, 48, Color(1, 1, 1, 0.6), 4.0, true)
-		_text(s.c, "SHOOT", 40)
+		_text(s.c, hud.action_label, 40)
+		var k := hud.skill_rect()
+		var ka := 0.85 if hud.action_offense else 0.3
+		draw_circle(k.c, k.r, Color(Hud.PURPLE, ka))
+		draw_arc(k.c, k.r, 0, TAU, 48, Color(1, 1, 1, 0.5 * ka), 3.0, true)
+		_text(k.c, "SKILL", 26)
 		var p := hud.sprint_rect()
 		draw_circle(p.c, p.r, Color(Hud.BLUE, 0.9 if hud.sprint else 0.7))
 		draw_arc(p.c, p.r, 0, TAU, 48, Color(1, 1, 1, 0.5), 3.0, true)

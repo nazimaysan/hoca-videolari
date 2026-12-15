@@ -34,6 +34,9 @@ func build(look: Dictionary) -> void:
 	var hair_mat := StandardMaterial3D.new()
 	hair_mat.albedo_color = look.get("hair_color", Color(0.06, 0.045, 0.035))
 	hair_mat.roughness = 0.75
+	for eb in skeleton.get_children():
+		if eb is MeshInstance3D and String(eb.name).to_lower().begins_with("eyebrow"):
+			(eb as MeshInstance3D).material_override = hair_mat
 	_attach_hair(look.get("hair", "Hair_Buzzed"), hair_mat)
 	if male and look.get("beard", false):
 		_attach_hair("Hair_Beard", hair_mat)
@@ -48,7 +51,7 @@ func _dress(look: Dictionary, male: bool) -> void:
 	var key := ("male_" if male else "female_") + ("dark" if look.get("dark_skin", false) else "light")
 	var g := "Male" if male else "Female"
 	for mi in skeleton.get_children():
-		if not (mi is MeshInstance3D) or not String(mi.name).begins_with("SuperHero"):
+		if not (mi is MeshInstance3D) or not String(mi.name).to_lower().begins_with("superhero"):
 			continue
 		var mesh_in: Mesh = mi.mesh
 		var mesh_out := ArrayMesh.new()

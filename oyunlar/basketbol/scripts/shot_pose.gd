@@ -5,6 +5,8 @@ extends SkeletonModifier3D
 ## Skeleton space: +Y up, +Z forward, character's right is -X.
 
 var phase := 0.0
+## Rename humanoid bones for rigs with other names (Mini mode).
+var bone_map := {}
 
 func _process_modification() -> void:
 	var sk := get_skeleton()
@@ -20,7 +22,7 @@ func _process_modification() -> void:
 	_aim(sk, "LeftLowerArm", Vector3(-0.55, 0.8, 0.2).lerp(Vector3(-0.1, 0.9, 0.4), p))
 
 func _aim(sk: Skeleton3D, bone: String, dir: Vector3) -> void:
-	var b := sk.find_bone(bone)
+	var b := sk.find_bone(bone_map.get(bone, bone))
 	if b < 0:
 		return
 	var parent := sk.get_bone_parent(b)

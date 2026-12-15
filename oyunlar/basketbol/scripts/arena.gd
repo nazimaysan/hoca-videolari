@@ -364,6 +364,10 @@ func _board_label(t: String, size: int, c: Color) -> Label3D:
 	l.outline_size = 0
 	return l
 
+func set_match(you: int, cpu: int) -> void:
+	for l in _board_info:
+		l.text = "YOU %d  -  %d CPU" % [you, cpu]
+
 func set_score(points: int, makes: int, shots: int) -> void:
 	for l in _board_info:
 		l.text = "PTS %d   %d/%d" % [points, makes, shots]

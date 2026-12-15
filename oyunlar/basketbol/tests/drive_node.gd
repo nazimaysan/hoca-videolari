@@ -4,7 +4,7 @@ var t := 0.0
 var max_y := 0.0
 var phase := 0
 func _ready() -> void:
-	main._on_play()
+	main._on_start("shootaround", 1, false)
 func _physics_process(d: float) -> void:
 	t += d
 	var p: Player = main.player

@@ -66,6 +66,9 @@ func launch(vel: Vector3, will_score: bool, target: Vector3) -> void:
 	var flat := Vector3(vel.x, 0, vel.z).normalized()
 	angular_velocity = flat.cross(Vector3.UP) * 12.0
 
+func mark_above_rim() -> void:
+	_above_rim_time = Time.get_ticks_msec() / 1000.0
+
 func was_above_rim(hoop: Node3D) -> bool:
 	return Time.get_ticks_msec() / 1000.0 - _above_rim_time < 0.6
 

@@ -1,30 +1,63 @@
 extends Node3D
-## Court Kings - stage 1: shootaround on a full arena court.
+## Court Kings: shootaround, 1v1 against the CPU, Normal and Mini styles.
 
 const COURT_LEN := 28.0
 const COURT_WID := 15.0
 const THREE_R := 6.75
 const SAVE_PATH := "user://save.cfg"
 
+const USER_LOOK := {
+	"male": true, "dark_skin": true, "skin_tint": Color(0.68, 0.5, 0.4), "hair": "Hair_Buzzed", "beard": true,
+	"jersey": Color(0.12, 0.31, 0.62), "shorts": Color(0.12, 0.31, 0.62), "trim": Color.WHITE,
+	"shoes": Color(1.0, 0.48, 0.1), "socks": Color(0.96, 0.96, 0.96), "number": "23",
+	"mini_body": "medium", "mini_skin_tone": Color(0.45, 0.28, 0.18), "hair_color": Color(0.06, 0.045, 0.035),
+}
+const CPU_LOOKS := [
+	{"male": true, "dark_skin": false, "skin_tint": Color(1.0, 0.95, 0.9), "hair": "Hair_SimpleParted",
+		"hair_color": Color(0.35, 0.2, 0.1), "beard": false, "mini_body": "large", "mini_skin_tone": Color(0.98, 0.76, 0.62)},
+	{"male": false, "dark_skin": true, "skin_tint": Color(0.75, 0.56, 0.45), "hair": "Hair_Buns",
+		"hair_color": Color(0.05, 0.04, 0.03), "mini_body": "feminine", "mini_skin_tone": Color(0.6, 0.4, 0.28)},
+	{"male": true, "dark_skin": false, "skin_tint": Color(0.92, 0.78, 0.62), "hair": "Hair_Long",
+		"hair_color": Color(0.12, 0.08, 0.05), "beard": true, "mini_body": "small", "mini_skin_tone": Color(0.9, 0.68, 0.5)},
+	{"male": false, "dark_skin": false, "skin_tint": Color(1.0, 0.92, 0.85), "hair": "Hair_Long",
+		"hair_color": Color(0.75, 0.55, 0.25), "mini_body": "feminine", "mini_skin_tone": Color(0.98, 0.78, 0.65)},
+]
+const CPU_KIT := [
+	[Color(0.78, 0.12, 0.15), Color.WHITE, Color.WHITE],
+	[Color(0.1, 0.1, 0.12), Color(1.0, 0.48, 0.1), Color(0.95, 0.95, 0.95)],
+	[Color(0.95, 0.95, 0.95), Color(0.78, 0.12, 0.15), Color(0.1, 0.1, 0.12)],
+	[Color(0.2, 0.55, 0.3), Color(0.95, 0.8, 0.2), Color.WHITE],
+]
+
 var hoops: Array[Hoop] = []
 var hoop: Hoop
 var ball: Ball
-var player: Player
+var player: Player       # the user
+var cpu: Player
+var brain: RobotBrain
+var director: MatchDirector
 var cam: GameCamera
 var hud: Hud
 var arena: Arena
 
+var mode := "shootaround"
+var mini := false
+var difficulty := 1
 var points := 0
 var makes := 0
 var shots := 0
 var streak := 0
 var coins := 0
+var best := {}
+var _shooter: Player
 var _shot_from := Vector3.ZERO
 var _shot_quality := ""
+var _shot_kind := "jumper"
 var _shot_scored := false
 var _shot_time := 0.0
 var _returning := false
 var _playing := false
+var _built_style := ""
 
 func _ready() -> void:
 	randomize()
@@ -48,18 +81,35 @@ func _ready() -> void:
 	add_child(ball)
 	ball.bounced.connect(_on_ball_bounced)
 
-	player = Player.new()
-	add_child(player)
+	player = _make_player()
 	player.position = Vector3(5.5, 0, 2.0)
-	player.hoop = hoop
-	player.ball = ball
-	player.setup({
-		"male": true, "dark_skin": true, "skin_tint": Color(0.68, 0.5, 0.4), "hair": "Hair_Buzzed", "beard": true,
-		"jersey": Color(0.12, 0.31, 0.62), "shorts": Color(0.12, 0.31, 0.62),
-		"shoes": Color(1.0, 0.48, 0.1), "socks": Color(0.96, 0.96, 0.96),
-	})
-	player.shot_released.connect(_on_shot_released)
+	cpu = _make_player()
+	cpu.world_input = true
+	cpu.has_ball = false
+	cpu.position = Vector3(8.0, 0, -2.0)
+	brain = RobotBrain.new()
+	brain.me = cpu
+	brain.foe = player
+	brain.ball = ball
+	add_child(brain)
+	director = MatchDirector.new()
+	director.main = self
+	director.user = player
+	director.cpu = cpu
+	director.ball = ball
+	director.hoop = hoop
+	director.brain = brain
+	brain.director = director
+	add_child(director)
+	director.finished.connect(_on_match_finished)
+	for p in [player, cpu]:
+		p.shot_released.connect(_on_shot_released.bind(p))
+		p.finish_released.connect(_on_finish.bind(p))
+		p.skill_used.connect(func(n: String): director.on_skill(p, n))
+		p.steal_attempt.connect(func(): if mode == "match": director.on_steal_attempt(p))
+		p.block_attempt.connect(func(): if mode == "match": director.on_block_attempt(p))
 	player.meter_changed.connect(_on_meter)
+	_dress_players()
 
 	cam = GameCamera.new()
 	add_child(cam)
@@ -69,26 +119,113 @@ func _ready() -> void:
 
 	hud = Hud.new()
 	add_child(hud)
-	hud.shoot_down.connect(func(): player.shoot_pressed(true))
+	hud.shoot_down.connect(func(): if _playing: player.shoot_pressed(true))
 	hud.shoot_up.connect(func(): player.shoot_released())
+	hud.skill_tap.connect(func(): if _playing: player.skill_tap())
+	hud.skill_hold.connect(func(): if _playing: player.skill_hold())
 	hud.camera_pressed.connect(_on_camera)
 	hud.mute_pressed.connect(_on_mute)
-	hud.play_pressed.connect(_on_play)
+	hud.start_pressed.connect(_on_start)
+	hud.menu_pressed.connect(_go_menu)
 	hud.set_coins(coins)
 	hud.set_score(0, 0, 0)
 	hud.set_camera(cam.mode_name())
 	player.set_physics_process(false)
+	_set_cpu_active(false)
 	if OS.get_cmdline_user_args().size() > 0:
-		var t: Node = load("res://tests/%s_node.gd" % ("traj" if "--traj" in OS.get_cmdline_user_args() else ("shot" if "--shot" in OS.get_cmdline_user_args() else ("hair" if "--hair" in OS.get_cmdline_user_args() else ("arena" if "--arena" in OS.get_cmdline_user_args() else ("drive" if "--drive" in OS.get_cmdline_user_args() else "smoke")))))).new()
+		var names := ["traj", "shot", "hair", "arena", "drive", "mini", "match", "moves", "number"]
+		var pick := "smoke"
+		for n in names:
+			if ("--" + n) in OS.get_cmdline_user_args():
+				pick = n
+		var t: Node = load("res://tests/%s_node.gd" % pick).new()
 		t.set("main", self)
 		add_child(t)
 	await get_tree().process_frame
 	cam.snap()
 
-func _on_play() -> void:
+func _make_player() -> Player:
+	var p := Player.new()
+	add_child(p)
+	p.hoop = hoops[0]
+	p.ball = ball
+	return p
+
+func _dress_players() -> void:
+	var style := "mini" if mini else "normal"
+	var cpu_look: Dictionary = CPU_LOOKS[randi() % CPU_LOOKS.size()].duplicate()
+	var kit: Array = CPU_KIT[randi() % CPU_KIT.size()]
+	cpu_look["jersey"] = kit[0]
+	cpu_look["shorts"] = kit[0]
+	cpu_look["trim"] = kit[1]
+	cpu_look["shoes"] = kit[2]
+	cpu_look["socks"] = Color(0.95, 0.95, 0.95)
+	cpu_look["number"] = str([3, 7, 11, 30, 0][randi() % 5])
+	if _built_style != style:
+		player.setup(USER_LOOK, mini)
+	cpu.setup(cpu_look, mini)
+	_built_style = style
+
+func _set_cpu_active(on: bool) -> void:
+	cpu.visible = on
+	cpu.set_physics_process(on)
+	brain.set_physics_process(on)
+	cpu.collision_layer = 2 if on else 0
+	if not on:
+		cpu.global_position = Vector3(0, 0, -30)
+
+func _on_start(m: String, diff: int, is_mini: bool) -> void:
+	mode = m
+	difficulty = diff
+	if is_mini != mini or m == "match":
+		mini = is_mini
+		_dress_players()
 	_playing = true
 	player.set_physics_process(true)
+	player.reset_state()
 	Audio.start_crowd()
+	points = 0
+	makes = 0
+	shots = 0
+	streak = 0
+	_returning = false
+	ball.in_shot = false
+	if mode == "match":
+		_set_cpu_active(true)
+		hud.set_match_mode(true)
+		director.start(difficulty)
+	else:
+		_set_cpu_active(false)
+		director.phase = "off"
+		hud.set_match_mode(false)
+		player.global_position = Vector3(5.5, 0, 2.0)
+		player.give_ball()
+		_update_hud()
+	cam.snap()
+
+func _go_menu() -> void:
+	_playing = false
+	director.phase = "off"
+	player.set_physics_process(false)
+	_set_cpu_active(false)
+	player.reset_state()
+	hud.open_menu()
+
+func _on_match_finished(won: bool, u: int, c: int) -> void:
+	var reward: int = [100, 175, 250][difficulty] if won else 25
+	reward += u * 2
+	coins += reward
+	var key := "wins_%d" % difficulty
+	if won:
+		best[key] = best.get(key, 0) + 1
+	_save()
+	hud.set_coins(coins)
+	Audio.play("buzzer", -2.0)
+	Audio.play("cheer" if won else "applause", -2.0, 0.0)
+	if won:
+		arena.cheer(1.0)
+		player.athlete.play("Dance", 0.2)
+	hud.show_result(won, u, c, reward)
 
 func _on_camera() -> void:
 	Audio.play("click", -6.0)
@@ -100,8 +237,11 @@ func _on_mute() -> void:
 
 func _unhandled_key_input(event: InputEvent) -> void:
 	var k := event as InputEventKey
-	if k and k.pressed and not k.echo and k.keycode == KEY_C:
-		_on_camera()
+	if k and k.pressed and not k.echo:
+		match k.keycode:
+			KEY_C: _on_camera()
+			KEY_Q: if _playing: player.skill_tap()
+			KEY_E: if _playing: player.skill_hold()
 
 # --- world ------------------------------------------------------------------------
 
@@ -173,25 +313,38 @@ func _build_court() -> void:
 
 # --- shooting ------------------------------------------------------------------------
 
+func shot_scored() -> bool:
+	return _shot_scored
+
 func _on_meter(active: bool, value: float, lo: float, hi: float) -> void:
-	var head := player.global_position + Vector3.UP * 1.6
+	var head := player.global_position + Vector3.UP * 1.6 * player.body_scale
 	var sp := cam.unproject_position(head)
 	hud.show_meter(active, value, lo, hi, sp)
 
-func _make_chance(d: float, quality: String) -> float:
+func _make_chance(d: float, quality: String, contest: float) -> float:
+	var c := 0.0
 	match quality:
-		"green": return 1.0
-		"early", "late": return clampf(0.62 - (d - 2.0) * 0.05, 0.22, 0.6)
-		_: return clampf(0.12 - d * 0.01, 0.02, 0.1)
+		"green": c = 1.0 - 0.3 * contest
+		"early", "late": c = clampf(0.62 - (d - 2.0) * 0.05, 0.22, 0.6) * (1.0 - 0.5 * contest)
+		_: c = clampf(0.12 - d * 0.01, 0.02, 0.1)
+	return c
 
-func _on_shot_released(quality: String, _timing: float) -> void:
-	shots += 1
-	_shot_from = player.global_position
+func _begin_shot(shooter: Player, quality: String, kind: String) -> void:
+	_shooter = shooter
+	_shot_from = shooter.global_position
 	_shot_quality = quality
+	_shot_kind = kind
 	_shot_scored = false
 	_shot_time = 0.0
-	var d := player.distance_to_hoop()
-	var will := randf() < _make_chance(d, quality)
+	if shooter == player:
+		shots += 1
+	if mode == "match":
+		director.on_shot(shooter)
+
+func _on_shot_released(quality: String, _timing: float, shooter: Player) -> void:
+	_begin_shot(shooter, quality, "jumper")
+	var d := shooter.distance_to_hoop()
+	var will := randf() < _make_chance(d, quality, shooter.contest)
 	var rim := hoop.rim_center
 	var from := ball.global_position
 	var to_hoop := Vector3(rim.x - from.x, 0, rim.z - from.z).normalized()
@@ -200,15 +353,15 @@ func _on_shot_released(quality: String, _timing: float) -> void:
 	if not will:
 		match quality:
 			"early", "very_early":
-				target -= to_hoop * randf_range(0.36, 0.5)   # front rim
+				target -= to_hoop * randf_range(0.36, 0.5)
 			"late", "very_late":
-				target += to_hoop * randf_range(0.44, 0.58)    # back rim / board
+				target += to_hoop * randf_range(0.44, 0.58)
 			_:
 				target += side * (randf_range(0.34, 0.46) * (1.0 if randf() < 0.5 else -1.0)) + to_hoop * randf_range(-0.1, 0.15)
 	var t := clampf(0.95 + d * 0.06, 1.0, 1.75)
-	var g := Vector3(0, -ProjectSettings.get_setting("physics/3d/default_gravity", 9.8), 0)
-	var vel := ((target - from) - 0.5 * g * t * t) / t
-	ball.launch(vel, will, rim)
+	_launch(from, target, t, will)
+	if shooter != player:
+		return
 	match quality:
 		"green":
 			hud.feedback("GREEN!", Hud.GREEN)
@@ -220,23 +373,79 @@ func _on_shot_released(quality: String, _timing: float) -> void:
 		"very_late": hud.feedback("VERY LATE", Color(1, 0.4, 0.35), false)
 	_update_hud()
 
+func _launch(from: Vector3, target: Vector3, t: float, will: bool) -> void:
+	var g := Vector3(0, -ProjectSettings.get_setting("physics/3d/default_gravity", 9.8), 0)
+	var vel := ((target - from) - 0.5 * g * t * t) / t
+	ball.launch(vel, will, hoop.rim_center)
+
+func _on_finish(kind: String, shooter: Player) -> void:
+	_begin_shot(shooter, kind, kind)
+	var rim := hoop.rim_center
+	if kind == "dunk":
+		var will := randf() < 0.97 - 0.25 * shooter.contest
+		ball.global_position = rim + Vector3.UP * 0.28
+		ball.mark_above_rim()
+		if will:
+			ball.launch(Vector3(0, -4.5, 0), true, rim)
+		else:
+			ball.launch(-shooter.dir_to_hoop() * 2.5 + Vector3(0, 3.0, 0), false, rim)
+		hoop_shake()
+		Audio.play("rim_1", 0.0)
+		cam.add_trauma(0.6)
+		arena.cheer(1.0)
+		if shooter == player:
+			hud.feedback("DUNK!", Hud.ORANGE)
+	else:
+		var will := randf() < 0.9 - 0.45 * shooter.contest
+		var from := ball.global_position
+		var target := rim + Vector3.UP * 0.02
+		if not will:
+			var to_hoop := Vector3(rim.x - from.x, 0, rim.z - from.z).normalized()
+			target += to_hoop.cross(Vector3.UP) * 0.38 * (1.0 if randf() < 0.5 else -1.0)
+		_launch(from, target, 0.55, will)
+		if shooter == player:
+			hud.feedback("LAYUP", Color.WHITE, false)
+
+func hoop_shake() -> void:
+	var tw := create_tween()
+	var base := hoop.rotation.z
+	for i in 4:
+		tw.tween_property(hoop, "rotation:z", base + (0.04 if i % 2 == 0 else -0.04) * (1.0 - i * 0.2), 0.05)
+	tw.tween_property(hoop, "rotation:z", base, 0.06)
+
 func _on_scored(b: Node) -> void:
 	if b != ball or _shot_scored or not ball.in_shot:
 		return
 	_shot_scored = true
 	var flat := Vector2(_shot_from.x - hoop.rim_center.x, _shot_from.z - hoop.rim_center.z)
-	var is_three := flat.length() > THREE_R or absf(_shot_from.z) > 6.6
+	var is_three := _shot_kind == "jumper" and (flat.length() > THREE_R or absf(_shot_from.z) > 6.6)
 	var pts := 3 if is_three else 2
+	Audio.play("swish_%d" % (randi() % 2 + 1), 0.0)
+	if mode == "match":
+		director.on_scored(pts)
+		var mine := _shooter == player
+		if mine:
+			hud.feedback("+%d" % pts if _shot_kind != "dunk" else "DUNK!  +2", Hud.ORANGE)
+			if _shot_quality == "green" and is_three:
+				Audio.play("huss_huss", 0.0, 0.0)
+			Audio.play("cheer" if is_three or _shot_kind == "dunk" else "applause", -6.0, 0.0)
+			arena.cheer(1.0 if is_three else 0.6)
+		else:
+			hud.feedback("CPU +%d" % pts, Color(1, 0.4, 0.35), false)
+			Audio.play("applause", -14.0, 0.0)
+		cam.add_trauma(0.25 if mine else 0.05)
+		return
 	points += pts
 	makes += 1
 	streak += 1
 	var earned := (15 if is_three else 10) + (5 if _shot_quality == "green" else 0)
+	if _shot_kind == "dunk":
+		earned += 5
 	if streak >= 3:
 		earned += 5
 	coins += earned
 	_save()
-	Audio.play("swish_%d" % (randi() % 2 + 1), 0.0)
-	Audio.play("cheer" if is_three else "applause", -6.0, 0.0)
+	Audio.play("cheer" if is_three or _shot_kind == "dunk" else "applause", -6.0, 0.0)
 	Audio.play("coin", -4.0, 0.0)
 	if _shot_quality == "green" and is_three:
 		Audio.play("huss_huss", 0.0, 0.0)
@@ -245,9 +454,10 @@ func _on_scored(b: Node) -> void:
 		msg = "HEATING UP!"
 	elif streak >= 5:
 		msg = "ON FIRE!"
-	hud.feedback(msg + "   +%d" % earned if streak >= 3 else msg, Hud.ORANGE)
+	if _shot_kind != "dunk":
+		hud.feedback(msg + "   +%d" % earned if streak >= 3 else msg, Hud.ORANGE)
 	cam.add_trauma(0.35 if is_three else 0.15)
-	arena.cheer(1.0 if (is_three or streak >= 3) else 0.5)
+	arena.cheer(1.0 if (is_three or streak >= 3 or _shot_kind == "dunk") else 0.5)
 	_update_hud()
 
 func _on_ball_bounced(strength: float, on_rim: bool) -> void:
@@ -271,6 +481,14 @@ func _physics_process(delta: float) -> void:
 	player.input_sprint = hud.sprint
 	if player.state == Player.State.GATHER:
 		_on_meter(true, player.meter, player.green_lo, player.green_hi)
+	if mode == "match":
+		var label := "SHOOT"
+		if not player.has_ball:
+			label = "BLOCK" if cpu.is_shooting() else "STEAL"
+		hud.set_action(label, player.has_ball)
+		arena.set_match(director.score[0], director.score[1])
+		return
+	hud.set_action("SHOOT", true)
 	if ball.in_shot and not _returning:
 		_shot_time += delta
 		var settled := ball.global_position.y < 0.5 and ball.linear_velocity.length() < 3.0
@@ -289,12 +507,13 @@ func _return_ball() -> void:
 	var start := ball.global_position
 	var tw := create_tween()
 	tw.tween_method(func(t: float):
-		var end := player.global_position + Vector3.UP * 1.1 + player.global_transform.basis.z * 0.4
+		var end := player.global_position + Vector3.UP * 1.1 * player.body_scale + player.global_transform.basis.z * 0.4
 		var p := start.lerp(end, t)
 		p.y += sin(t * PI) * 1.5
 		ball.global_position = p, 0.0, 1.0, 0.55).set_trans(Tween.TRANS_SINE)
 	tw.tween_callback(func():
-		player.give_ball()
+		if mode == "shootaround" and _playing:
+			player.give_ball()
 		_returning = false)
 
 # --- save -----------------------------------------------------------------------------
@@ -303,8 +522,10 @@ func _load() -> void:
 	var cf := ConfigFile.new()
 	if cf.load(SAVE_PATH) == OK:
 		coins = cf.get_value("player", "coins", 0)
+		best = cf.get_value("player", "best", {})
 
 func _save() -> void:
 	var cf := ConfigFile.new()
 	cf.set_value("player", "coins", coins)
+	cf.set_value("player", "best", best)
 	cf.save(SAVE_PATH)
