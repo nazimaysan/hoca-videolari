@@ -31,3 +31,6 @@
 - Description: In this town, everyone forgets yesterday. Except me. Every morning, the baker asks my name. The mayor gets lost on his own street. My best friend thinks we just met. So I wrote everything in a book. Then I found a page I never wrote. It said, do not let him know you remember. Someone knocked. It was the mayor. He smiled and asked, what did you do yesterday? I said, what is yesterday? So now I act just like them, because #shorts #roblox #story #exceptme #memory #animation
 - Tags: roblox, roblox story, except me, in this town, memory, mystery, animation, shorts. category_id 20, made_for_kids false, public.
 - 2026-12-14 17:41 UTC stats (last 30d incl. today): Pet Dragon 2426 views/+5 subs, Dog tricks 1793/+1, Snowman 1485/+3, Team Gobert 1423/+4, Gaming PC 1419/+3; superpower, level and shadow Shorts not reported yet.
+
+## 2026-12-15 16:23 run (13:23 UTC): pending forgets-yesterday Short UPLOADED
+- 2026-12-15: "In This Town, Everyone Forgets Yesterday... Except Me" (page in my book warns me; the mayor tests me) - YouTube WFE04-sd4ZM, public (made 12-14). No new video, no TTS spent (1 upload a day; today's upload is used). Removed the old shadow mp4 from videos/.
