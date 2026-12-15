@@ -34,3 +34,4 @@
 
 ## 2026-12-15 16:23 run (13:23 UTC): pending forgets-yesterday Short UPLOADED
 - 2026-12-15: "In This Town, Everyone Forgets Yesterday... Except Me" (page in my book warns me; the mayor tests me) - YouTube WFE04-sd4ZM, public (made 12-14). No new video, no TTS spent (1 upload a day; today's upload is used). Removed the old shadow mp4 from videos/.
+- 2026-12-15 stats (last 30d, Windsor cache): Superpower 2054 views/+3 subs (first report, best new format so far), Pet Dragon 2427/+5, Dog tricks 1793/+1, Snowman 1485/+3, Team Gobert 1423/+4, Gaming PC 1423/+3. Level, shadow and forgets-yesterday Shorts not reported yet.
