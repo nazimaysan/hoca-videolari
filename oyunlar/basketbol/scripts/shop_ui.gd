@@ -52,13 +52,14 @@ func build(h: Hud, s: Store) -> void:
 		closed.emit())
 	head.add_child(back)
 	# Category tabs.
-	var tabs := HBoxContainer.new()
-	tabs.add_theme_constant_override("separation", 8)
+	var tabs := HFlowContainer.new()
+	tabs.add_theme_constant_override("h_separation", 8)
+	tabs.add_theme_constant_override("v_separation", 8)
 	col.add_child(tabs)
 	for c in Store.CATEGORIES:
 		var b := hud._button(c[1], Hud.BLUE)
 		b.add_theme_font_size_override("font_size", 24)
-		b.custom_minimum_size = Vector2(0, 50)
+		b.custom_minimum_size = Vector2(180, 50)
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.pressed.connect(func():
 			Audio.play("click", -6.0)
@@ -93,6 +94,8 @@ func open() -> void:
 
 func refresh() -> void:
 	_coin_lbl.text = hud._thousands(store.coins)
+	var vp := get_viewport_rect().size
+	_grid.columns = 2 if vp.y > vp.x else 4
 	for k in _tabs:
 		hud._style_sel(_tabs[k], k == _cat)
 	for c in _grid.get_children():

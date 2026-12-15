@@ -139,12 +139,14 @@ func _ready() -> void:
 	hud.shop_pressed.connect(func(): hud.open_shop(store))
 	hud.shop_changed.connect(on_shop_changed)
 	hud.set_coins(coins)
+	get_window().size_changed.connect(_fit_orientation)
+	_fit_orientation()
 	hud.set_score(0, 0, 0)
 	hud.set_camera(cam.mode_name())
 	player.set_physics_process(false)
 	_set_cpu_active(false)
 	if OS.get_cmdline_user_args().size() > 0:
-		var names := ["traj", "shot", "hair", "arena", "drive", "mini", "match", "moves", "number", "pose", "skill", "dribble", "shop", "celeb", "reb", "block"]
+		var names := ["traj", "shot", "hair", "arena", "drive", "mini", "match", "moves", "number", "pose", "skill", "dribble", "shop", "celeb", "reb", "block", "portrait"]
 		var pick := "smoke"
 		for n in names:
 			if ("--" + n) in OS.get_cmdline_user_args():
@@ -154,6 +156,19 @@ func _ready() -> void:
 		add_child(t)
 	await get_tree().process_frame
 	cam.snap()
+
+## Phones held upright: lay the HUD out on a 720x1280 canvas and keep the court's width in view.
+func _fit_orientation() -> void:
+	var w := get_window()
+	var portrait := w.size.y > w.size.x
+	w.content_scale_size = Vector2i(720, 1280) if portrait else Vector2i(1280, 720)
+	if cam:
+		cam.keep_aspect = Camera3D.KEEP_WIDTH if portrait else Camera3D.KEEP_HEIGHT
+		cam.fov = 54.0 if portrait else 48.0
+	if hud:
+		hud.set_portrait(portrait)
+	if hud and hud.shop:
+		hud.shop.refresh()
 
 func _make_player() -> Player:
 	var p := Player.new()

@@ -61,6 +61,7 @@ var _diff_btns: Array[Button] = []
 var _style_btns: Array[Button] = []
 var _diff_row: Control
 var shop: ShopUI
+var _right: Control
 
 func _ready() -> void:
 	font_display = load("res://assets/fonts/BarlowCondensed-ExtraBold.ttf")
@@ -148,6 +149,7 @@ func _build_top_bar() -> void:
 	right.set_anchors_preset(Control.PRESET_TOP_RIGHT)
 	right.position = Vector2(-560, 20)
 	right.size = Vector2(536, 52)
+	_right = right
 	right.alignment = BoxContainer.ALIGNMENT_END
 	right.add_theme_constant_override("separation", 12)
 	_root.add_child(right)
@@ -397,6 +399,10 @@ func set_action(label: String, offense: bool) -> void:
 
 func menu_open() -> bool:
 	return _menu.visible or _result.visible or (shop != null and shop.visible)
+
+## Upright phone: drop the top-right buttons below the scoreboard.
+func set_portrait(on: bool) -> void:
+	_right.position.y = 130 if on else 20
 
 func open_shop(s: Store) -> void:
 	if shop == null:
