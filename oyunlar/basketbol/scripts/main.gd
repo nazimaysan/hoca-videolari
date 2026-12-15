@@ -12,6 +12,7 @@ var ball: Ball
 var player: Player
 var cam: GameCamera
 var hud: Hud
+var arena: Arena
 
 var points := 0
 var makes := 0
@@ -30,7 +31,9 @@ func _ready() -> void:
 	_load()
 	_build_environment()
 	_build_court()
-	_build_stands()
+	arena = Arena.new()
+	add_child(arena)
+	arena.build()
 	for side in [1, -1]:
 		var h := Hoop.new()
 		h.position = Vector3(side * (COURT_LEN * 0.5 - 1.575), 0, 0)
@@ -76,7 +79,7 @@ func _ready() -> void:
 	hud.set_camera(cam.mode_name())
 	player.set_physics_process(false)
 	if OS.get_cmdline_user_args().size() > 0:
-		var t: Node = load("res://tests/%s_node.gd" % ("traj" if "--traj" in OS.get_cmdline_user_args() else ("shot" if "--shot" in OS.get_cmdline_user_args() else ("hair" if "--hair" in OS.get_cmdline_user_args() else "smoke")))).new()
+		var t: Node = load("res://tests/%s_node.gd" % ("traj" if "--traj" in OS.get_cmdline_user_args() else ("shot" if "--shot" in OS.get_cmdline_user_args() else ("hair" if "--hair" in OS.get_cmdline_user_args() else ("arena" if "--arena" in OS.get_cmdline_user_args() else "smoke"))))).new()
 		t.set("main", self)
 		add_child(t)
 	await get_tree().process_frame
@@ -168,52 +171,6 @@ func _build_court() -> void:
 		b.add_child(c)
 		add_child(b)
 
-func _build_stands() -> void:
-	var crowd := StandardMaterial3D.new()
-	crowd.albedo_texture = load("res://assets/court/crowd.png")
-	crowd.uv1_scale = Vector3(6, 1, 1)
-	crowd.roughness = 0.9
-	var seat := StandardMaterial3D.new()
-	seat.albedo_color = Color(0.1, 0.13, 0.22)
-	var make := func(pos: Vector3, size: Vector3, rot: float) -> void:
-		for tier in 5:
-			var mi := MeshInstance3D.new()
-			var bm := BoxMesh.new()
-			bm.size = Vector3(size.x, 0.9, 1.2)
-			mi.mesh = bm
-			mi.material_override = seat
-			var front := MeshInstance3D.new()
-			var q := QuadMesh.new()
-			q.size = Vector2(size.x, 0.9)
-			front.mesh = q
-			front.material_override = crowd
-			var n := Node3D.new()
-			n.position = pos
-			n.rotation.y = rot
-			add_child(n)
-			mi.position = Vector3(0, 0.45 + tier * 0.9, tier * 1.2)
-			front.position = Vector3(0, 0.45 + tier * 0.9 + 0.9, tier * 1.2 - 0.61)
-			n.add_child(mi)
-			n.add_child(front)
-	make.call(Vector3(0, 0, 10.2), Vector3(34, 0, 0), 0.0)
-	make.call(Vector3(0, 0, -10.2), Vector3(34, 0, 0), PI)
-	make.call(Vector3(-16.8, 0, 0), Vector3(20, 0, 0), -PI / 2)
-	make.call(Vector3(16.8, 0, 0), Vector3(20, 0, 0), PI / 2)
-	# Floor LED boards along the sidelines.
-	var led := StandardMaterial3D.new()
-	led.albedo_color = Color(1.0, 0.48, 0.1)
-	led.emission_enabled = true
-	led.emission = Color(1.0, 0.45, 0.1)
-	led.emission_energy_multiplier = 0.7
-	for z in [-8.9, 8.9]:
-		var bmi := MeshInstance3D.new()
-		var bx := BoxMesh.new()
-		bx.size = Vector3(26, 0.7, 0.1)
-		bmi.mesh = bx
-		bmi.material_override = led
-		bmi.position = Vector3(0, 0.35, z)
-		add_child(bmi)
-
 # --- shooting ------------------------------------------------------------------------
 
 func _on_meter(active: bool, value: float, lo: float, hi: float) -> void:
@@ -290,6 +247,7 @@ func _on_scored(b: Node) -> void:
 		msg = "ON FIRE!"
 	hud.feedback(msg + "   +%d" % earned if streak >= 3 else msg, Hud.ORANGE)
 	cam.add_trauma(0.35 if is_three else 0.15)
+	arena.cheer(1.0 if (is_three or streak >= 3) else 0.5)
 	_update_hud()
 
 func _on_ball_bounced(strength: float, on_rim: bool) -> void:
@@ -301,6 +259,8 @@ func _on_ball_bounced(strength: float, on_rim: bool) -> void:
 
 func _update_hud() -> void:
 	hud.set_score(points, makes, shots)
+	if arena:
+		arena.set_score(points, makes, shots)
 	hud.set_coins(coins)
 
 func _physics_process(delta: float) -> void:
