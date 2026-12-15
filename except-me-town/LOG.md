@@ -35,3 +35,13 @@
 ## 2026-12-15 16:23 run (13:23 UTC): pending forgets-yesterday Short UPLOADED
 - 2026-12-15: "In This Town, Everyone Forgets Yesterday... Except Me" (page in my book warns me; the mayor tests me) - YouTube WFE04-sd4ZM, public (made 12-14). No new video, no TTS spent (1 upload a day; today's upload is used). Removed the old shadow mp4 from videos/.
 - 2026-12-15 stats (last 30d, Windsor cache): Superpower 2054 views/+3 subs (first report, best new format so far), Pet Dragon 2427/+5, Dog tricks 1793/+1, Snowman 1485/+3, Team Gobert 1423/+4, Gaming PC 1423/+3. Level, shadow and forgets-yesterday Shorts not reported yet.
+
+## 2026-12-15 20:41 run (17:41 UTC): new Short made, upload PENDING
+- Upload tried once, refused (Windsor free plan: 1 upload a day, used by the 16:23 run; resets midnight Pacific = 08:00 UTC 2026-12-16). Not retried. The next run after the reset uploads this file (no new TTS needed), then adds the video id here. Do not remove the file before that.
+- File: except-me-town/videos/everyone-afraid-of-dark.mp4 (26 s, 1080x1920, checked). TTS: 469 Fish credits.
+- Topic (now used): everyone is afraid of the dark, except me (glowing eyes in the street are a tiny lonely dragon).
+- Title: In This Town, Everyone Is Afraid of the Dark... Except Me 🌙 #shorts
+- Description: In this town, everyone is afraid of the dark. At sunset, the baker locks every door. The mayor sleeps with ten lamps on. My best friend hides under his bed. Except me. One night, the lights went out, and two glowing eyes opened in the street. Everyone screamed. I walked right up to it. It was a tiny dragon, shivering. It only ever wanted a friend. Now it sleeps by my bed, and its fire lights the whole street. #shorts #roblox #story #exceptme #dragon #animation
+- Tags: roblox, roblox story, except me, in this town, dragon, animation, shorts. category_id 20, made_for_kids false, public.
+- 2026-12-15 17:41 UTC stats (last 30d, cached): Superpower 2054 views, Pet Dragon 2427, Dog tricks 1793, Snowman 1485, Team Gobert 1423, Gaming PC 1423; level, shadow, forgets-yesterday Shorts not reported yet.
+- Removed the already-uploaded forgets-yesterday mp4 from videos/.
