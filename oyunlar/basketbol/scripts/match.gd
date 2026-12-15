@@ -89,10 +89,15 @@ func _turnover(to_team: int, msg: String, delay := 0.7) -> void:
 
 # --- events from main / players -----------------------------------------------------
 
+## Rebound counts per team [user, cpu], for balancing.
+var oreb := [0, 0]
+var dreb := [0, 0]
+
 func on_shot(shooter: Player) -> void:
 	phase = "shot"
 	last_shooter = team_of(shooter)
 	_phase_t = 0.0
+	brain.on_shot(shooter == cpu)
 
 func on_scored(pts: int) -> void:
 	score[last_shooter] += pts
@@ -245,20 +250,28 @@ func _rebound() -> void:
 	if ball.held:
 		return
 	var bp := ball.global_position
+	var dist := {}
+	for p in [user, cpu]:
+		dist[p] = Vector2(bp.x - p.global_position.x, bp.z - p.global_position.z).length()
 	for p in [user, cpu]:
 		if p.is_busy():
 			continue
 		var reach: float = 2.2 * p.body_scale
-		var r := 1.0 if p == user else 0.8
-		if bp.y < reach and Vector2(bp.x - p.global_position.x, bp.z - p.global_position.z).length() < r:
+		var r := 1.05 if p == user else 0.75
+		# The CPU never takes a board the user is closer to.
+		if p == cpu and dist[user] < dist[cpu] + 0.15:
+			continue
+		if bp.y < reach and dist[p] < r:
 			ball.in_shot = false
 			p.give_ball()
 			var t := team_of(p)
 			if t == last_shooter:
+				oreb[t] += 1
 				phase = "live"
 				possession = t
 				shot_clock = maxf(shot_clock, 14.0)
 				main.hud.feedback("OFFENSIVE BOARD", Color.WHITE, false)
 			else:
+				dreb[t] += 1
 				_turnover(t, "REBOUND", 0.5)
 			return

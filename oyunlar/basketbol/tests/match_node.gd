@@ -29,7 +29,7 @@ func _physics_process(d: float) -> void:
 		main.add_child(ubrain)
 		main.hud.move = Vector2.ZERO
 		main.director.finished.connect(func(w, u, c):
-			print("FINISHED won=%s %d-%d t=%.1f events=%s max_y=%.2f" % [w, u, c, t, events, max_y])
+			print("FINISHED won=%s %d-%d t=%.1f oreb=%s dreb=%s max_y=%.2f" % [w, u, c, t, main.director.oreb, main.director.dreb, max_y])
 			get_tree().quit())
 		for p in [main.player, main.cpu]:
 			p.skill_used.connect(func(n): events[n] = events.get(n, 0) + 1)

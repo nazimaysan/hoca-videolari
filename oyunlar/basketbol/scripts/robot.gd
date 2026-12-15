@@ -24,6 +24,18 @@ const SPEED := [0.82, 0.93, 1.0]
 const STEAL_P := [0.35, 0.5, 0.65]
 const BLOCK_P := [0.35, 0.6, 0.8]
 const REACT := [0.38, 0.26, 0.16]
+## How often the CPU crashes the glass after its own shot (otherwise it gets back on defence).
+const CRASH_P := [0.25, 0.4, 0.55]
+## Rebound chase speed.
+const CHASE_SPEED := [0.72, 0.82, 0.92]
+
+var _crash := true
+var _loose_t := 0.0
+
+## A shot went up: decide whether to crash the offensive glass.
+func on_shot(mine: bool) -> void:
+	_crash = (not mine) or randf() < CRASH_P[difficulty]
+	_loose_t = 0.0
 
 func new_possession() -> void:
 	_think_t = 0.2
@@ -149,11 +161,23 @@ func _defense(delta: float) -> void:
 		if dist2 < 1.5 and randf() < STEAL_P[difficulty]:
 			me.defend_pressed(false)
 
-func _chase(_delta: float) -> void:
+func _chase(delta: float) -> void:
 	var bp := ball.global_position
+	var rim := me.hoop.rim_center
+	var rim_flat := Vector3(rim.x, 0, rim.z)
+	var to_ball := Vector2(bp.x - me.global_position.x, bp.z - me.global_position.z).length()
 	if director.phase == "shot":
-		# Box out toward the rim while the shot is in the air.
-		var rim := me.hoop.rim_center
-		_steer(Vector3(rim.x, 0, rim.z) + (me.global_position - Vector3(rim.x, 0, rim.z)).normalized() * 2.0, false)
+		if _crash:
+			# Drift toward the rim while the shot is in the air (no sprint).
+			_steer(rim_flat + (me.global_position - rim_flat).normalized() * 2.6, false, 0.7)
 		return
-	_steer(Vector3(bp.x, 0, bp.z), true)
+	_loose_t += delta
+	# Reaction time before going after the rebound.
+	if _loose_t < REACT[difficulty] + 0.2:
+		return
+	if not _crash and to_ball > 2.5:
+		# Get back: stand between the ball and the top of the key.
+		var back := rim_flat + (Vector3(bp.x, 0, bp.z) - rim_flat).normalized() * 5.5
+		_steer(back, false, 0.8)
+		return
+	_steer(Vector3(bp.x, 0, bp.z), to_ball > 3.0, CHASE_SPEED[difficulty])

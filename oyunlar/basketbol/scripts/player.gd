@@ -72,7 +72,7 @@ func _ready() -> void:
 	cs.position.y = 0.925
 	add_child(cs)
 	collision_layer = 2
-	collision_mask = 1
+	collision_mask = 1 | 2   # players bump into each other: box out, body up
 	platform_on_leave = CharacterBody3D.PLATFORM_ON_LEAVE_DO_NOTHING
 	floor_snap_length = 0.3
 
