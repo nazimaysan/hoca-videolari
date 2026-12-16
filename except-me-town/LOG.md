@@ -50,3 +50,12 @@
 - 2026-12-16: "In This Town, Everyone Is Afraid of the Dark... Except Me" (glowing eyes are a tiny lonely dragon) - YouTube 1ID92FjeXrw, public (made 12-15). No new video, no TTS spent (1 upload a day; today's upload is used). Removed the uploaded mp4 from videos/.
 - Stats query was still running at the end of this run (Windsor background task), so no 2026-12-16 numbers.
 - 2026-12-16 stats (last 30d): Pet Dragon 2428, Superpower 2104, Dog tricks 1793, Snowman 1485, Gaming PC 1429, Team Gobert 1423, Level 1326 (in 3 days, weakest new format); shadow, forgets-yesterday, afraid-of-dark not reported yet.
+
+## 2026-12-16 20:41 run (17:41 UTC): new Short made, upload PENDING
+- Upload tried once, refused (Windsor free plan: 1 upload a day, used by the 16:23 run; resets midnight Pacific = 08:00 UTC 2026-12-17). Not retried. The next run after the reset uploads this file (no new TTS needed), then adds the video id here. Do not remove the file before that.
+- File: except-me-town/videos/everyone-invited-party.mp4 (23.8 s, 1080x1920, checked). TTS: 445 Fish credits.
+- Topic (now used): everyone gets invited to the mayor's party, except me (it was my surprise party; I was the guest of honor).
+- Title: In This Town, Everyone Gets Invited... Except Me 🎉 #shorts
+- Description: In this town, everyone gets invited to the mayor's party. The baker got a golden invitation. The knight got one too. Even the dragon got one. Except me. I checked my mailbox every single day. Nothing. On party night, I walked home alone. Then every light turned on. Everyone jumped out and shouted, surprise! The party was for me. That is why I was never invited. #shorts #roblox #story #exceptme #party #animation
+- Tags: roblox, roblox story, except me, in this town, party, animation, shorts. category_id 20, made_for_kids false, public.
+- 2026-12-16 17:41 UTC stats (last 30d, cached ~4h): Pet Dragon 2428, Superpower 2104, Dog tricks 1793, Snowman 1485, Gaming PC 1429, Team Gobert 1423, Level 1326; shadow, forgets-yesterday, afraid-of-dark not reported yet.
