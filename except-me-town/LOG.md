@@ -49,3 +49,4 @@
 ## 2026-12-16 16:23 run (13:23 UTC): pending afraid-of-the-dark Short UPLOADED
 - 2026-12-16: "In This Town, Everyone Is Afraid of the Dark... Except Me" (glowing eyes are a tiny lonely dragon) - YouTube 1ID92FjeXrw, public (made 12-15). No new video, no TTS spent (1 upload a day; today's upload is used). Removed the uploaded mp4 from videos/.
 - Stats query was still running at the end of this run (Windsor background task), so no 2026-12-16 numbers.
+- 2026-12-16 stats (last 30d): Pet Dragon 2428, Superpower 2104, Dog tricks 1793, Snowman 1485, Gaming PC 1429, Team Gobert 1423, Level 1326 (in 3 days, weakest new format); shadow, forgets-yesterday, afraid-of-dark not reported yet.
