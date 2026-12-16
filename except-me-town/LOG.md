@@ -45,3 +45,7 @@
 - Tags: roblox, roblox story, except me, in this town, dragon, animation, shorts. category_id 20, made_for_kids false, public.
 - 2026-12-15 17:41 UTC stats (last 30d, cached): Superpower 2054 views, Pet Dragon 2427, Dog tricks 1793, Snowman 1485, Team Gobert 1423, Gaming PC 1423; level, shadow, forgets-yesterday Shorts not reported yet.
 - Removed the already-uploaded forgets-yesterday mp4 from videos/.
+
+## 2026-12-16 16:23 run (13:23 UTC): pending afraid-of-the-dark Short UPLOADED
+- 2026-12-16: "In This Town, Everyone Is Afraid of the Dark... Except Me" (glowing eyes are a tiny lonely dragon) - YouTube 1ID92FjeXrw, public (made 12-15). No new video, no TTS spent (1 upload a day; today's upload is used). Removed the uploaded mp4 from videos/.
+- Stats query was still running at the end of this run (Windsor background task), so no 2026-12-16 numbers.
