@@ -63,3 +63,4 @@
 ## 2026-12-17 16:23 run (13:23 UTC): pending invited-to-party Short UPLOADED
 - 2026-12-17: "In This Town, Everyone Gets Invited... Except Me" (surprise party for me) - YouTube 0YY-RzLp1xw, public (made 12-16). No new video, no TTS spent (1 upload a day; today's upload is used). Removed the uploaded mp4 from videos/.
 - Stats query was still running at the end of this run, so no 2026-12-17 numbers.
+- 2026-12-17 stats (last 30d): Pet Dragon 2428, Superpower 2109, Dog tricks 1793, Snowman 1485, Gaming PC 1433, Team Gobert 1423, Level 1335, Shadow 1318 (3 days); forgets-yesterday, afraid-of-dark not reported yet.
