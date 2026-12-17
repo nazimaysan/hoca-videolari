@@ -64,3 +64,13 @@
 - 2026-12-17: "In This Town, Everyone Gets Invited... Except Me" (surprise party for me) - YouTube 0YY-RzLp1xw, public (made 12-16). No new video, no TTS spent (1 upload a day; today's upload is used). Removed the uploaded mp4 from videos/.
 - Stats query was still running at the end of this run, so no 2026-12-17 numbers.
 - 2026-12-17 stats (last 30d): Pet Dragon 2428, Superpower 2109, Dog tricks 1793, Snowman 1485, Gaming PC 1433, Team Gobert 1423, Level 1335, Shadow 1318 (3 days); forgets-yesterday, afraid-of-dark not reported yet.
+
+## 2026-12-17 20:41 run (17:41 UTC): new Short made, upload PENDING
+- Upload tried once, refused (Windsor free plan: 1 upload a day, used by the 16:23 run; resets midnight Pacific = 08:00 UTC 2026-12-18). Not retried. The next run after the reset uploads this file (no new TTS needed), then adds the video id here. Do not remove the file before that.
+- File: except-me-town/videos/everyone-sleeps-at-night.mp4 (22.5 s, 1080x1920, checked). TTS: 414 Fish credits.
+- Topic (now used): everyone sleeps at night, except me (I stay awake guarding the town's gold from a griffin; nobody knows).
+- Title: In This Town, Everyone Sleeps at Night... Except Me 🌙 #shorts
+- Description: In this town, everyone sleeps at night. The baker snores in a pile of flour. The mayor sleeps standing up, still wearing his hat. Even the dragon curls up on the roof. Except me. Every night, a griffin sneaks in to steal the town's gold. So I wait in the dark, wide awake. Tonight, I jumped out and scared it away. Nobody ever knew. So in this town, everyone sleeps at night, except me. Somebody has to keep watch. #shorts #roblox #story #exceptme #night #animation
+- Tags: roblox, roblox story, except me, in this town, night, griffin, animation, shorts. category_id 20, made_for_kids false, public.
+- Engine note: added a 'night' mood (sky + lights) to engine.js in the work copy only; wide shots with boxes wider than ~10 put the camera inside the z=28 shop row, so keep wide boxes narrow or camera high.
+- 2026-12-17 17:41 UTC stats (last 30d, cached ~4h): Pet Dragon 2428, Superpower 2109, Dog tricks 1793, Snowman 1485, Gaming PC 1433, Team Gobert 1423, Level 1335, Shadow 1318; forgets-yesterday, afraid-of-dark, invited-to-party not reported yet.
