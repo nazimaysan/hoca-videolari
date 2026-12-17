@@ -59,3 +59,7 @@
 - Description: In this town, everyone gets invited to the mayor's party. The baker got a golden invitation. The knight got one too. Even the dragon got one. Except me. I checked my mailbox every single day. Nothing. On party night, I walked home alone. Then every light turned on. Everyone jumped out and shouted, surprise! The party was for me. That is why I was never invited. #shorts #roblox #story #exceptme #party #animation
 - Tags: roblox, roblox story, except me, in this town, party, animation, shorts. category_id 20, made_for_kids false, public.
 - 2026-12-16 17:41 UTC stats (last 30d, cached ~4h): Pet Dragon 2428, Superpower 2104, Dog tricks 1793, Snowman 1485, Gaming PC 1429, Team Gobert 1423, Level 1326; shadow, forgets-yesterday, afraid-of-dark not reported yet.
+
+## 2026-12-17 16:23 run (13:23 UTC): pending invited-to-party Short UPLOADED
+- 2026-12-17: "In This Town, Everyone Gets Invited... Except Me" (surprise party for me) - YouTube 0YY-RzLp1xw, public (made 12-16). No new video, no TTS spent (1 upload a day; today's upload is used). Removed the uploaded mp4 from videos/.
+- Stats query was still running at the end of this run, so no 2026-12-17 numbers.
