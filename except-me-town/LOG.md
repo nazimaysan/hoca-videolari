@@ -79,3 +79,12 @@
 - 2026-12-18: "In This Town, Everyone Sleeps at Night... Except Me" (I guard the gold from a griffin) - YouTube wk1G2DvBoD4, public (made 12-17). No new video, no TTS spent (1 upload a day; today's upload is used). Removed the uploaded mp4 from videos/.
 - Stats query was still running in the background at the end of this run, so no 2026-12-18 numbers.
 - 2026-12-18 stats (last 30d, cached ~3h): Forgets-yesterday 3308 views (best new format, first report), Pet Dragon 2431, Superpower 2120, Dog tricks 1795, Snowman 1487, Gaming PC 1434, Team Gobert 1424, Level 1343, Shadow 1335; afraid-of-dark, invited-to-party not reported yet.
+
+## 2026-12-18 20:41 run (17:41 UTC): new Short made, upload PENDING
+- Upload tried once, refused (Windsor free plan: 1 upload a day, used by the 16:23 run; resets midnight Pacific = 08:00 UTC 2026-12-19). Not retried. The next run after the reset uploads this file (no new TTS needed), then adds the video id here. Do not remove the file before that.
+- File: except-me-town/videos/everyone-is-lucky.mp4 (22.7 s, 1080x1920, checked). TTS: 408 Fish credits.
+- Topic (now used): everyone is lucky, except me (bricks fall on my head; a meteor bounces off it; I take all the town's bad luck).
+- Title: In This Town, Everyone Is Lucky... Except Me 🍀 #shorts
+- Description: In this town, everyone is lucky. The baker finds gold coins in his bread. The mayor wins every game he plays. Even the dragon won a golden prize. Except me. Bricks fall on my head every morning. Then a giant meteor flew toward the town. It hit my head and bounced away. The whole town cheered. I take all the bad luck, so they never get any. So in this town, everyone is lucky, except me. Somebody has to be. #shorts #roblox #story #exceptme #luck #animation
+- Tags: roblox, roblox story, except me, in this town, luck, animation, shorts. category_id 20, made_for_kids false, public.
+- No stats pulled this run (time spent on the render; last numbers are in the 16:23 entry above).
