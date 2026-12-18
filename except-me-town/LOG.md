@@ -78,3 +78,4 @@
 ## 2026-12-18 16:23 run (13:23 UTC): pending sleeps-at-night Short UPLOADED
 - 2026-12-18: "In This Town, Everyone Sleeps at Night... Except Me" (I guard the gold from a griffin) - YouTube wk1G2DvBoD4, public (made 12-17). No new video, no TTS spent (1 upload a day; today's upload is used). Removed the uploaded mp4 from videos/.
 - Stats query was still running in the background at the end of this run, so no 2026-12-18 numbers.
+- 2026-12-18 stats (last 30d, cached ~3h): Forgets-yesterday 3308 views (best new format, first report), Pet Dragon 2431, Superpower 2120, Dog tricks 1795, Snowman 1487, Gaming PC 1434, Team Gobert 1424, Level 1343, Shadow 1335; afraid-of-dark, invited-to-party not reported yet.
