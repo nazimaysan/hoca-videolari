@@ -74,3 +74,7 @@
 - Tags: roblox, roblox story, except me, in this town, night, griffin, animation, shorts. category_id 20, made_for_kids false, public.
 - Engine note: added a 'night' mood (sky + lights) to engine.js in the work copy only; wide shots with boxes wider than ~10 put the camera inside the z=28 shop row, so keep wide boxes narrow or camera high.
 - 2026-12-17 17:41 UTC stats (last 30d, cached ~4h): Pet Dragon 2428, Superpower 2109, Dog tricks 1793, Snowman 1485, Gaming PC 1433, Team Gobert 1423, Level 1335, Shadow 1318; forgets-yesterday, afraid-of-dark, invited-to-party not reported yet.
+
+## 2026-12-18 16:23 run (13:23 UTC): pending sleeps-at-night Short UPLOADED
+- 2026-12-18: "In This Town, Everyone Sleeps at Night... Except Me" (I guard the gold from a griffin) - YouTube wk1G2DvBoD4, public (made 12-17). No new video, no TTS spent (1 upload a day; today's upload is used). Removed the uploaded mp4 from videos/.
+- Stats query was still running in the background at the end of this run, so no 2026-12-18 numbers.
