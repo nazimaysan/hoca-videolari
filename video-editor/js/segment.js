@@ -17,8 +17,9 @@ export function loadSegmenter(onStatus) {
       const base = new URL('../vendor/mediapipe/', import.meta.url).href;
       const { FilesetResolver, ImageSegmenter } = await import('../vendor/mediapipe/vision_bundle.js');
       const files = await FilesetResolver.forVisionTasks(base + 'wasm');
+      const model = await modelBuffer(base);
       const opts = d => ({
-        baseOptions: { modelAssetPath: base + 'selfie_multiclass_256x256.tflite', delegate: d },
+        baseOptions: { modelAssetBuffer: model, delegate: d },
         runningMode: 'VIDEO', outputCategoryMask: true, outputConfidenceMasks: false,
       });
       try { seg = await ImageSegmenter.createFromOptions(files, opts('GPU')); }
@@ -33,6 +34,25 @@ export function loadSegmenter(onStatus) {
     }
   })();
   return loading;
+}
+
+// The model ships beside the page when served from the repo, or as a zipped artifact asset.
+const MODEL_ZIP = '/_blob/c0d5cd79d69ae13c09633a87ddebac80';
+const isTflite = b => b.length > 1e6 && String.fromCharCode(b[4], b[5], b[6], b[7]) === 'TFL3';
+async function modelBuffer(base) {
+  try {
+    const r = await fetch(base + 'selfie_multiclass_256x256.tflite');
+    if (r.ok) { const b = new Uint8Array(await r.arrayBuffer()); if (isTflite(b)) return b; }
+  } catch {}
+  const r = await fetch(MODEL_ZIP);
+  if (!r.ok) throw new Error('model download failed (' + r.status + ')');
+  const z = new Uint8Array(await r.arrayBuffer());
+  const dv = new DataView(z.buffer);
+  if (dv.getUint32(0, true) !== 0x04034b50 || dv.getUint16(8, true) !== 0) throw new Error('model archive not readable');
+  const size = dv.getUint32(18, true), start = 30 + dv.getUint16(26, true) + dv.getUint16(28, true);
+  const b = z.subarray(start, start + size);
+  if (!isTflite(b)) throw new Error('model archive damaged');
+  return b;
 }
 
 let lastTs = 0;
