@@ -93,3 +93,13 @@
 - 2026-12-19: "In This Town, Everyone Is Lucky... Except Me" (I take all the town's bad luck) - YouTube aG8RD3wmS-A, public (made 12-18). No new video, no TTS spent (1 upload a day; today's upload is used). Removed the uploaded mp4 from videos/.
 - Stats query was still running in the background at the end of this run, so no 2026-12-19 numbers.
 - 2026-12-19 stats (last 30d): Forgets-yesterday 5188 views (best by far), Pet Dragon 2432, Superpower 2124, Dog tricks 1796, Afraid-of-dark 1574, Snowman 1490, Gaming PC 1436, Shadow 1431, Team Gobert 1425, Level 1375; invited-to-party, sleeps-at-night not reported yet. Mystery/twist-memory format wins; level (number gag) is weakest.
+
+## 2026-12-19 20:41 run (17:41 UTC): new Short made, upload PENDING
+- Upload tried once, refused (Windsor free plan: 1 upload a day, used by the 16:23 run; resets midnight Pacific = 08:00 UTC 2026-12-20). Not retried. The next run after the reset uploads this file (no new TTS needed), then adds the video id here. Do not remove the file before that.
+- File: except-me-town/videos/everyone-reads-minds.mp4 (24.6 s, 1080x1920, checked). TTS: 468 Fish credits. Mistake: I also ran Fish speech_to_text once to debug alignment (1206 credits). Do NOT call speech_to_text again.
+- Topic (now used): everyone can read minds, except me (a thief can't read mine; it's full of singing hamsters).
+- Title: In This Town, Everyone Can Read Minds... Except Me 🧠 #shorts
+- Description: In this town, everyone can read minds. The baker knew my order before I spoke. The mayor answered questions I never asked. Even the dragon knew what I was thinking. Except me. Nobody could read my mind. They said it was blank. Then a thief came to steal everyone's secrets. He tried to read mine, and he fell over. My mind was full of noise, a thousand singing hamsters. He ran away screaming. So in this town, everyone can read minds, except me. Nobody can read mine. #shorts #roblox #story #exceptme #mindreading #animation
+- Tags: roblox, roblox story, except me, in this town, mind reading, animation, shorts. category_id 20, made_for_kids false, public.
+- Engine note: align.py now uses a wide beam (beam=1e-120 etc.) because forced alignment failed on this 87-word script with the default beam. Kit copy in the repo is updated. Avoid cameras with wide boxes near z<-3 (inside shop row, black/red wall).
+- No stats pulled this run.
