@@ -268,7 +268,7 @@ function findKey(o, k) {
 }
 
 // ------------------------------------------------------------ Styles
-let pickedStyle = 'b-vlog';
+let pickedStyle = 'r-hype';
 function swatch(st) {
   const g = st.grade || {};
   const a = g.shadow || (g.temp > 0 ? '#c8762e' : g.temp < 0 ? '#2e6bc8' : '#555b66');
@@ -277,11 +277,13 @@ function swatch(st) {
 }
 function renderStyles() {
   $('styleList').innerHTML = allStyles().map(st => `<div class="style-item ${st.id === pickedStyle ? 'on' : ''}" role="button" tabindex="0" data-id="${st.id}">
-    ${swatch(st)}<span><b>${esc(st.name)}${st.learned ? ' · learned' : ''}</b><small>${esc(st.desc)}</small></span>
+    ${swatch(st)}<span><b>${esc(st.name)}${st.learned ? ' · learned' : st.recipe ? ' · from your edits' : ''}</b><small>${esc(st.desc)}</small></span>
     ${st.learned ? `<button class="x" data-del="${st.id}" aria-label="Delete style"><i data-lucide="trash-2"></i></button>` : '<span></span>'}</div>`).join('');
   $('styleList').querySelectorAll('.style-item').forEach(el => el.onclick = e => {
     if (e.target.closest('[data-del]')) { deleteStyle(e.target.closest('[data-del]').dataset.del); return; }
     pickedStyle = el.dataset.id; renderStyles();
+    const st = allStyles().find(s => s.id === pickedStyle);
+    if (st && st.recipe) $('autoLen').value = Math.round(st.natural);
   });
   icons();
 }

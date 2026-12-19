@@ -66,9 +66,15 @@ function render() {
       <button class="btn" data-act="resetGrade">Reset colour</button></div>`;
   }
   if (visual) h += `<div class="isec"><h4>TRANSITION IN</h4><div class="ig">
-    <label>Type<select data-tr="type">${['none', 'fade', 'flash', 'zoom', 'whip'].map(s => `<option ${c.trans.type === s ? 'selected' : ''}>${s}</option>`).join('')}</select></label>
+    <label>Type<select data-tr="type">${[['none', 'Cut'], ['fade', 'Fade'], ['dissolve', 'Cross-dissolve'], ['dip', 'From black'], ['flash', 'Flash'], ['zoom', 'Zoom'], ['whip', 'Whip'], ['blur', 'Motion blur']].map(([s, n]) => `<option value="${s}" ${c.trans.type === s ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
     <label>Length (s)<input type="number" data-tr="dur" min="0.1" max="3" step="0.1" value="${c.trans.dur}"></label></div></div>`;
 
+  if (c.track === 'v1' && visual) { const fx = c.fx || {}; h += `<div class="isec"><h4>EFFECTS</h4>
+    <label class="switch"><input type="checkbox" data-fx="bw" ${fx.bw ? 'checked' : ''}><span>Black and white</span></label>
+    <label class="switch"><input type="checkbox" data-fx="bwBg" ${fx.bwBg ? 'checked' : ''}><span>B&amp;W background, person in colour</span></label>
+    ${rng('Vignette', 'data-fx="vignette" data-scale="100"', Math.round((fx.vignette || 0) * 100), 0, 100)}
+    <div class="ig"><label>Freeze start (s)<input type="number" data-p="hold" min="0" step="0.1" value="${c.hold || 0}"></label>
+    <label>Fade to black (s)<input type="number" data-fx="out" min="0" max="3" step="0.1" value="${fx.out || 0}"></label></div></div>`; }
   if (c.track === 'overlay') h += `<div class="isec"><h4>LAYER</h4><label class="switch"><input type="checkbox" data-p="behind" ${c.behind ? 'checked' : ''}><span>Behind person</span></label>
     <p class="hint">Puts this between the background and the person in Video 1. Uses the free AI cut-out.</p></div>`;
 
@@ -94,6 +100,12 @@ function onInput(e) {
     if (el.nextElementSibling && el.nextElementSibling.tagName === 'OUTPUT') el.nextElementSibling.textContent = p === 'opacity' ? Math.round(v * 100) + '%' : v;
   } else if (el.dataset.g) { c.grade[el.dataset.g] = parseFloat(el.value) / 100; el.nextElementSibling.textContent = el.value; }
   else if (el.dataset.gc) { c.grade[el.dataset.gc] = el.value; if (!c.grade.split) c.grade.split = 0.4; }
+  else if (el.dataset.fx) {
+    const k = el.dataset.fx; c.fx = c.fx || {};
+    c.fx[k] = el.type === 'checkbox' ? el.checked : (parseFloat(el.value) || 0) / (el.dataset.scale ? +el.dataset.scale : 1);
+    if (el.nextElementSibling && el.nextElementSibling.tagName === 'OUTPUT') el.nextElementSibling.textContent = el.value;
+    if (k === 'bwBg' && el.checked) emit('change');
+  }
   else if (el.dataset.tr) { c.trans[el.dataset.tr] = el.dataset.tr === 'dur' ? parseFloat(el.value) || 0.5 : el.value; }
   markDirty(); emit('live');
 }

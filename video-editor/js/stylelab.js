@@ -19,7 +19,55 @@ export const BUILTIN = [
     grade: { bright: 0.08, contrast: -0.12, sat: -0.2, temp: 0.12, tint: 0, shadow: '#8a7a70', high: null, split: 0.35 }, trans: { type: 'fade', dur: 0.9 }, punch: 0.025, caption: 'minimal', aspect: '4:5' },
 ];
 
-export const allStyles = () => [...S.styles, ...BUILTIN];
+
+// ------------------------------------------------------------ edit recipes
+// Shot-by-shot recipes measured frame by frame (30 fps) from three reference edits.
+// d: shot length in seconds at the reference tempo, tr/td: transition in, hold: freeze the first frame,
+// fx: per-shot effects (bw, bwAt [[from,to]], bwBg, colorAt, out = fade to black), sp: speed, z: zoom over the shot.
+const R = (d, o = {}) => ({ d, ...o });
+const HYPE_GRADE = { bright: 0, contrast: 0.24, sat: 0.16, temp: 0.02, tint: 0, shadow: '#1d1440', high: null, split: 0.25 };
+const REVEAL_GRADE = { bright: -0.14, contrast: 0.26, sat: 0.04, temp: -0.12, tint: -0.24, shadow: '#0c3b36', high: '#e2cc94', split: 0.45 };
+const STORY_GRADE = { bright: -0.06, contrast: -0.06, sat: -0.26, temp: 0.06, tint: 0, shadow: '#363c42', high: '#e8d9bd', split: 0.4 };
+
+export const RECIPES = [
+  { id: 'r-hype', name: 'Player hype · flash & drop', aspect: '3:4', bpm: 89, caption: 'title', grade: HYPE_GRADE, vignette: 0,
+    desc: 'Cut on every beat (~0.67s), B&W flicker frames, motion-blur whips, a frozen B&W drop to black',
+    titleSpan: [0, 7], punch: 0.07,
+    intro: [R(0.37, { hold: 0.37, z: 0.06 }), R(0.53), R(0.8, { fx: { bwAt: [[0, 0.13]] } }), R(0.73), R(0.67, { z: 0.1 }), R(0.73),
+      R(0.54, { fx: { bw: 1 } }), R(0.73, { hold: 9, fx: { bw: 1, bwDark: 0.15, out: 0.62 }, z: 0 })],
+    loop: [R(0.7, { tr: 'flash', td: 0.14, z: 0.12 }), R(0.67, { tr: 'blur', td: 0.2 }), R(0.7), R(0.7, { tr: 'blur', td: 0.22 }),
+      R(0.66, { tr: 'blur', td: 0.2 }), R(0.57), R(0.8, { fx: { bwAt: [[0, 0.27]] } }), R(0.63, { tr: 'flash', td: 0.16, color: '#f1e6cf' }),
+      R(0.7, { tr: 'blur', td: 0.2 }), R(0.24, { z: 0.1 }), R(0.23, { z: 0.1 }), R(0.3, { fx: { bwAt: [[0.1, 0.14]] } }), R(0.57),
+      R(0.66, { tr: 'blur', td: 0.2 }), R(0.67, { fx: { bwAt: [[0, 0.07]] } }), R(0.77, { tr: 'blur', td: 0.2 })],
+    outro: [R(0.9, { fx: { out: 0.35 } })] },
+  { id: 'r-reveal', name: 'Cinematic reveal', aspect: '4:3', bpm: 143.6, caption: 'title', grade: REVEAL_GRADE, vignette: 0.7,
+    desc: 'Slow intro: freeze frame, B&W background with the player in colour, dissolves. Then the drop: dark teal action on the beat',
+    titleSpan: [0.5, 4.9], punch: 0.07,
+    intro: [R(1.83, { hold: 1.0, fx: { bwBg: 1, colorAt: [[0, 0.4]] }, z: 0.05 }), R(0.8, { tr: 'blur', td: 0.35, hold: 0.2, fx: { bwBg: 1 } }),
+      R(0.97, { tr: 'blur', td: 0.35, fx: { bwBg: 1 } }), R(1.33, { tr: 'dissolve', td: 0.8, hold: 0.25, fx: { bwBg: 1 } }),
+      R(2.4, { tr: 'dissolve', td: 1.2, sp: 0.6, z: 0.1 })],
+    loop: [R(0.47, { tr: 'dip', td: 0.2 }), R(0.9), R(0.87), R(1.4, { tr: 'blur', td: 0.3 }), R(0.33), R(1.8, { sp: 0.7 }), R(1.57),
+      R(0.4), R(1.23), R(1.23), R(0.9), R(0.77), R(0.53)],
+    outro: [R(1.37, { tr: 'blur', td: 0.3, fx: { out: 1.0 } })] },
+  { id: 'r-story', name: 'Match story', aspect: '4:3', bpm: 103.4, caption: 'minimal', grade: STORY_GRADE, vignette: 0.35,
+    desc: 'Walkout to celebration: quick blur cuts, short ghost dissolves, faded film colour, flashes when the beat returns',
+    titleSpan: [0, 3], punch: 0.06,
+    intro: [R(0.63, { tr: 'dip', td: 0.3 }), R(0.57, { tr: 'blur', td: 0.15 }), R(0.67, { tr: 'blur', td: 0.15 }), R(0.53, { tr: 'blur', td: 0.15 }),
+      R(0.67, { tr: 'dissolve', td: 0.13 }), R(1.2, { tr: 'dissolve', td: 0.13 }), R(3.4, { tr: 'dissolve', td: 0.13, sp: 0.6, z: 0.12 })],
+    loop: [R(1.86, { tr: 'flash', td: 0.14, fx: { bwAt: [[0, 0.07]] } }), R(0.6, { tr: 'blur', td: 0.15 }), R(0.5), R(1.84, { tr: 'dissolve', td: 0.2 }),
+      R(0.26, { tr: 'flash', td: 0.1, fx: { bwAt: [[0, 0.04]] } }), R(0.34), R(0.56, { tr: 'dissolve', td: 0.1 }), R(1.24),
+      R(0.6, { tr: 'dissolve', td: 0.1 }), R(1.6), R(1.26, { tr: 'flash', td: 0.12, fx: { bwAt: [[0, 0.04]] } }), R(1.8), R(1.17)],
+    outro: [R(0.97, { tr: 'blur', td: 0.2, fx: { out: 0.6 } })] },
+];
+const sum = a => a.reduce((n, x) => n + x.d, 0);
+for (const r of RECIPES) {
+  const all = [...r.intro, ...r.loop, ...r.outro].map(x => x.d).sort((a, b) => a - b);
+  Object.assign(r, { recipe: true, beat: true, trans: { type: 'none', dur: 0.2 },
+    natural: +(sum(r.intro) + sum(r.loop) + sum(r.outro)).toFixed(1),
+    shots: { median: all[all.length >> 1], p25: all[all.length >> 2], p75: all[(all.length * 3) >> 2] } });
+}
+
+export const allStyles = () => [...S.styles, ...RECIPES, ...BUILTIN];
 
 // ------------------------------------------------------------ analysis
 const once = (el, ev) => new Promise((res, rej) => { const a = () => { el.removeEventListener(ev, a); res(); }; el.addEventListener(ev, a); el.addEventListener('error', () => rej(new Error('Could not read video')), { once: true }); });
@@ -204,12 +252,58 @@ Reply with JSON only: {"summary": "one short sentence describing the editing sty
 // ------------------------------------------------------------ auto edit
 function rnd(seed) { let s = seed >>> 0 || 1; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296); }
 
+// recipe edit: intro once, loop until the outro, outro once; tempo follows the music when there is one
+async function makeRecipe(style, vids, music, total, title, r) {
+  let k = 1, bpm = null;
+  if (music) {
+    try { const b = beatInfo(await decodeAudio(music.blob)); if (b && b.bpm) { bpm = b.bpm; k = style.bpm / bpm; while (k > 1.45) k /= 2; while (k < 0.7) k *= 2; } } catch {}
+  }
+  const outroLen = sum(style.outro) * k;
+  const plan = []; let t = 0;
+  const push = x => { plan.push({ ...x, d: x.d * k, hold: x.hold ? x.hold * k : 0 }); t += x.d * k; };
+  for (const x of style.intro) { if (t + x.d * k > total - outroLen) break; push(x); }
+  let i = 0; while (t + outroLen < total - 0.25 && i < 2000) { const x = style.loop[i++ % style.loop.length]; if (t + x.d * k > total - outroLen + 0.2) break; push(x); }
+  style.outro.forEach(push);
+  S.project.aspect = style.aspect;
+  S.project.clips = S.project.clips.filter(c => c.track === 'overlay');
+  const cursor = new Map(vids.map(m => [m.id, m.type === 'video' ? Math.min(m.dur * 0.1, 1) : 0]));
+  let at = 0;
+  plan.forEach((x, n) => {
+    const m = vids[n % vids.length]; const sp = x.sp || 1;
+    const need = Math.max(0.1, (x.d - Math.min(x.hold, x.d)) * sp);
+    let inn = 0;
+    if (m.type === 'video') {
+      inn = cursor.get(m.id);
+      if (inn + need > m.dur - 0.05) inn = Math.max(0, r() * Math.max(0, m.dur - need - 0.05));
+      cursor.set(m.id, inn + need + Math.min(1, m.dur * 0.04));
+    }
+    const fx = { ...(x.fx || {}) }; if (style.vignette) fx.vignette = style.vignette;
+    if (fx.out) fx.out *= k;
+    const c = makeClip({ type: m.type, mediaId: m.id, track: 'v1', start: +at.toFixed(3), dur: +x.d.toFixed(3), in: inn, fit: 'fill', speed: sp,
+      hold: x.hold ? +Math.min(x.hold, x.d).toFixed(3) : 0, grade: Object.assign(defaultGrade(), style.grade), volume: music ? 0 : 1,
+      trans: x.tr ? { type: x.tr, dur: +(x.td * Math.min(1, k)).toFixed(3), color: x.color } : { type: 'none', dur: 0.2 }, fx });
+    const z = x.z ?? style.punch;
+    if (z) { const zin = n % 2 === 0; c.kf.scale = [{ t: 0, v: zin ? 1 : 1 + z }, { t: +x.d.toFixed(3), v: zin ? 1 + z : 1 }]; }
+    S.project.clips.push(c); at += x.d;
+  });
+  if (music) S.project.clips.push(makeClip({ type: 'audio', mediaId: music.id, track: 'a1', start: 0, dur: Math.min(at, music.dur), in: 0 }));
+  if (title) {
+    const [, PH] = dims(); const [a, b] = style.titleSpan.map(v => v * k);
+    S.project.clips.push(makeClip({ type: 'caption', track: 'cap', start: +a.toFixed(3), dur: +Math.min(b - a, at - a).toFixed(3), text: title, style: style.caption,
+      y: style.caption === 'title' ? 0 : PH * 0.32, size: style.caption === 'title' ? 120 : 64, trans: { type: 'fade', dur: 0.25 } }));
+  }
+  S.sel = null; S.t = 0;
+  commit(); emit('aspect');
+  return { shots: plan.length, length: at, beat: !!bpm, bpm: bpm && Math.round(bpm) };
+}
+
 export async function makeVideo({ style, mediaIds, length, musicId, title }) {
   const r = rnd(Date.now() & 0xffff);
   const vids = mediaIds.map(id => S.media.get(id)).filter(m => m && (m.type === 'video' || m.type === 'image'));
   if (!vids.length) throw new Error('Pick at least one video or photo.');
   const music = musicId ? S.media.get(musicId) : null;
   const total = Math.max(3, Math.min(length || 30, 600));
+  if (style.recipe) return makeRecipe(style, vids, music, total, title, r);
   // shot lengths
   let lens = [];
   const sampleLen = () => {

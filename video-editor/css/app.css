@@ -120,7 +120,7 @@ input[type=checkbox]{accent-color:var(--acc);width:18px;height:18px}
 .top-mid{flex:1;display:flex;gap:6px;justify-content:center}
 .top-mid select{width:auto;min-height:38px;font-size:14px;padding:6px 10px}
 .stage{position:relative;flex:1 1 auto;min-height:160px;background:#e9e7e1;border:1px solid var(--line);border-radius:12px;display:grid;place-items:center;overflow:hidden}
-#view{max-width:100%;max-height:100%;background:#000;display:block;touch-action:none}
+#view{position:absolute;inset:0;margin:auto;width:auto;height:auto;max-width:100%;max-height:100%;background:#000;display:block;touch-action:none}
 .stage-empty{position:absolute;inset:0;display:flex;flex-direction:column;gap:10px;align-items:center;justify-content:center;background:#e9e7e1;color:var(--mute)}
 .stage-empty svg{width:36px;height:36px;color:var(--acc)}
 .stage-empty b{color:var(--ink);font-size:16px}

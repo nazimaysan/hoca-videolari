@@ -76,11 +76,12 @@ function sync(t, playing) {
       if (!near && !els.has('c:' + c.id)) continue;
       const r = getEl('c:' + c.id, m);
       const el = r.el;
-      const want = c.in + Math.max(0, t - c.start) * c.speed;
+      const held = (c.hold || 0) > t - c.start;
+      const want = c.in + Math.max(0, t - c.start - (c.hold || 0)) * c.speed;
       const muted = S.project.tracks[c.track]?.mute;
       const vol = muted ? 0 : c.volume;
       if (r.gain) r.gain.gain.value = vol; else el.volume = Math.min(1, vol);
-      if (active && playing) {
+      if (active && playing && !held) {
         if (el.playbackRate !== c.speed) el.playbackRate = c.speed;
         if (el.paused) { if (Math.abs(el.currentTime - want) > 0.05) el.currentTime = want; el.play().catch(() => {}); }
         else if (Math.abs(el.currentTime - want) > 0.3) el.currentTime = want;
@@ -132,13 +133,16 @@ export function sourceFor(c, key = 'c:') {
 
 function transExtras(c, t, W) {
   const tr = c.trans || {}; const lt = t - c.start;
-  const ex = { s: 1, x: 0, a: 1, flash: 0, ghost: 0 };
+  const ex = { s: 1, x: 0, a: 1, flash: 0, ghost: 0, blur: 0, dip: 0, mix: 0, fcol: tr.color || '#fff' };
   if (!tr.type || tr.type === 'none' || lt >= tr.dur || tr.dur <= 0) return ex;
   const p = Math.max(0, lt / tr.dur), q = 1 - p;
   if (tr.type === 'fade') ex.a = p;
   if (tr.type === 'flash') ex.flash = q;
   if (tr.type === 'zoom') ex.s = 1 + 0.35 * q * q;
   if (tr.type === 'whip') { ex.x = W * 0.5 * q * q; ex.ghost = q; }
+  if (tr.type === 'blur') { ex.x = W * 0.12 * q * q; ex.s = 1 + 0.12 * q; ex.ghost = q; ex.blur = q; }
+  if (tr.type === 'dip') ex.dip = q;
+  if (tr.type === 'dissolve') ex.mix = q;
   return ex;
 }
 
@@ -210,15 +214,51 @@ function masksFor(c, src, playing) {
   if (r) { mc.ok = true; mc.st = st; mc.src = src.img; }
   return mc.ok ? mc : null;
 }
-export const needsSegment = () => S.project.clips.some(c => (c.bg && c.bg.mode !== 'none') || (c.clothes && c.clothes.on) || c.behind);
+export const needsSegment = () => S.project.clips.some(c => (c.bg && c.bg.mode !== 'none') || (c.clothes && c.clothes.on) || c.behind || (c.fx && c.fx.bwBg));
+
+// grey copy of a layer (keeps its alpha)
+function desat(L, W, H, amt = 1, dark = 0) {
+  const x = L.x;
+  if (filterOK) {
+    const T = layer('tmp', W, H);
+    T.x.filter = `grayscale(${amt}) brightness(${1 - dark}) contrast(${1 + dark * 0.4})`; T.x.drawImage(L.c, 0, 0); T.x.filter = 'none';
+    x.clearRect(0, 0, W, H); x.drawImage(T.c, 0, 0);
+  } else {
+    const A = layer('dA', W, H); A.x.drawImage(L.c, 0, 0);
+    x.globalCompositeOperation = 'saturation'; x.globalAlpha = amt; x.fillStyle = '#808080'; x.fillRect(0, 0, W, H);
+    if (dark) { x.globalCompositeOperation = 'multiply'; x.globalAlpha = dark; x.fillStyle = '#202020'; x.fillRect(0, 0, W, H); }
+    x.globalAlpha = 1; x.globalCompositeOperation = 'destination-in'; x.drawImage(A.c, 0, 0); x.globalCompositeOperation = 'source-over';
+  }
+}
+const inRanges = (rs, lt) => Array.isArray(rs) && rs.some(r => lt >= r[0] && lt < r[1]);
+let vig = null;
+function vignette(ctx, W, H, amt) {
+  if (!vig || vig.W !== W || vig.H !== H) {
+    const c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d');
+    const r = Math.hypot(W, H) / 2; const g = x.createRadialGradient(W / 2, H / 2, r * 0.35, W / 2, H / 2, r);
+    g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(0.6, 'rgba(0,0,0,0.45)'); g.addColorStop(1, 'rgba(0,0,0,0.95)');
+    x.fillStyle = g; x.fillRect(0, 0, W, H); vig = { W, H, c };
+  }
+  ctx.save(); ctx.globalAlpha = Math.min(1, amt); ctx.drawImage(vig.c, 0, 0); ctx.restore();
+}
+// the last frame of the clip before, for dissolves
+const snap = { last: null, prev: null, lastId: null, forId: null };
+function canvasOf(name, W, H) {
+  let c = snap[name]; if (!c) c = snap[name] = document.createElement('canvas');
+  if (c.width !== W || c.height !== H) { c.width = W; c.height = H; }
+  return c;
+}
 
 function drawMain(ctx, c, t, W, H, behind, opts) {
   const src = sourceFor(c); if (!src) return;
   const ex = transExtras(c, t, W);
   const op = Math.max(0, Math.min(1, val(c, 'opacity', t))) * ex.a;
   const bgOn = c.bg && c.bg.mode !== 'none';
-  const needSeg = bgOn || (c.clothes && c.clothes.on) || behind.length;
+  const fx = c.fx || {}; const lt = t - c.start;
+  const bwBg = !!fx.bwBg && !inRanges(fx.colorAt, lt);
+  const needSeg = bgOn || (c.clothes && c.clothes.on) || behind.length || bwBg;
   const L = layer('L', W, H);
+  if (ex.blur && filterOK) L.x.filter = `blur(${(ex.blur * 14 * W / 1280).toFixed(1)}px)`;
   drawXf(L.x, src.img, src.sw, src.sh, c, t, W, H, ex);
   if (ex.ghost) { L.x.globalAlpha = 0.35 * ex.ghost; drawXf(L.x, src.img, src.sw, src.sh, c, t, W, H, { s: ex.s, x: ex.x * 1.25 }); drawXf(L.x, src.img, src.sw, src.sh, c, t, W, H, { s: ex.s, x: ex.x * 0.7 }); L.x.globalAlpha = 1; }
   const masks = needSeg ? masksFor(c, src, opts.playing) : null;
@@ -246,9 +286,11 @@ function drawMain(ctx, c, t, W, H, behind, opts) {
     x.filter = 'none'; x.globalCompositeOperation = 'source-over';
     L.x.globalAlpha = Math.max(0, Math.min(1, c.clothes.strength ?? 0.85)); L.x.drawImage(B.c, 0, 0); L.x.globalAlpha = 1;
   }
+  L.x.filter = 'none';
   if (gradeOn) applyGrade(L, A, c.grade, W, H);
+  if (fx.bw || inRanges(fx.bwAt, lt) || (bwBg && !masks)) desat(L, W, H, 1, fx.bw ? (fx.bwDark || 0) : 0);
 
-  if (masks && (bgOn || behind.length)) {
+  if (masks && (bgOn || behind.length || bwBg)) {
     const P = layer('P', W, H);
     P.x.drawImage(L.c, 0, 0);
     P.x.globalCompositeOperation = 'destination-in';
@@ -258,8 +300,9 @@ function drawMain(ctx, c, t, W, H, behind, opts) {
     P.x.filter = 'none'; P.x.globalCompositeOperation = 'source-over';
 
     ctx.save(); ctx.globalAlpha = op;
-    const mode = c.bg.mode;
-    if (mode === 'none') ctx.drawImage(L.c, 0, 0);
+    const mode = c.bg ? c.bg.mode : 'none';
+    if (mode === 'none' && bwBg) { const G = layer('G', W, H); G.x.drawImage(L.c, 0, 0); desat(G, W, H, 1, fx.bgDark ?? 0.35); ctx.drawImage(G.c, 0, 0); }
+    else if (mode === 'none') ctx.drawImage(L.c, 0, 0);
     else if (mode === 'color') { ctx.fillStyle = c.bg.color; ctx.fillRect(0, 0, W, H); }
     else if (mode === 'remove') { if (opts.exporting) { ctx.fillStyle = '#000'; } else ctx.fillStyle = checkerPattern(ctx); ctx.fillRect(0, 0, W, H); }
     else if (mode === 'blur') {
@@ -280,7 +323,12 @@ function drawMain(ctx, c, t, W, H, behind, opts) {
     ctx.save(); ctx.globalAlpha = op; ctx.drawImage(L.c, 0, 0); ctx.restore();
     for (const o of behind) drawOverlay(ctx, o, t, W, H, opts);
   }
-  if (ex.flash) { ctx.save(); ctx.globalAlpha = ex.flash; ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, H); ctx.restore(); }
+  if (ex.mix && snap.forId === c.id && snap.prev) { ctx.save(); ctx.globalAlpha = ex.mix * 0.9; ctx.drawImage(snap.prev, 0, 0, W, H); ctx.restore(); }
+  if (fx.vignette) vignette(ctx, W, H, fx.vignette);
+  if (ex.flash) { ctx.save(); ctx.globalAlpha = ex.flash; ctx.fillStyle = ex.fcol; ctx.fillRect(0, 0, W, H); ctx.restore(); }
+  const rem = clipEnd(c) - t; const out = fx.out || 0;
+  const dark = Math.max(ex.dip, out > 0 && rem < out ? 1 - rem / out : 0);
+  if (dark > 0) { ctx.save(); ctx.globalAlpha = Math.min(1, dark); ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H); ctx.restore(); }
 }
 
 function drawOverlay(ctx, c, t, W, H, opts) {
@@ -305,7 +353,12 @@ export function renderFrame(ctx, W, H, t, opts = {}) {
   const overs = act.filter(c => c.track === 'overlay');
   const segMain = mains.find(m => (m.bg && m.bg.mode !== 'none') || (m.clothes && m.clothes.on) || true);
   const behind = overs.filter(o => o.behind);
+  const top = mains[mains.length - 1];
+  if (top && snap.lastId && snap.lastId !== top.id && snap.last && snap.forId !== top.id) {
+    const p = canvasOf('prev', W, H); const g = p.getContext('2d'); g.clearRect(0, 0, W, H); g.drawImage(snap.last, 0, 0, W, H); snap.forId = top.id;
+  }
   if (mains.length) mains.forEach((m, i) => drawMain(ctx, m, t, W, H, (i === mains.length - 1 && segMain) ? behind : [], opts));
+  if (top && sourceFor(top)) { const l = canvasOf('last', W, H); const g = l.getContext('2d'); g.clearRect(0, 0, W, H); g.drawImage(ctx.canvas, 0, 0, W, H); snap.lastId = top.id; }
   else behind.forEach(o => drawOverlay(ctx, o, t, W, H, opts));
   overs.filter(o => !o.behind).forEach(o => drawOverlay(ctx, o, t, W, H, opts));
   act.filter(c => c.track === 'cap').forEach(c => { ctx.save(); ctx.globalAlpha = Math.max(0, Math.min(1, val(c, 'opacity', t))); drawText(ctx, c, t, W, H, null, true); ctx.restore(); });

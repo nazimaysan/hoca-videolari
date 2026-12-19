@@ -9,6 +9,7 @@ export const TRACKS = [
 
 export const ASPECTS = {
   '16:9': [1920, 1080], '9:16': [1080, 1920], '1:1': [1080, 1080], '4:5': [1080, 1350],
+  '4:3': [1440, 1080], '3:4': [1080, 1440],
 };
 
 const blankProject = () => ({
@@ -54,7 +55,7 @@ export function makeClip(over) {
     fit: 'fit', opacity: 1, grade: defaultGrade(), trans: { type: 'none', dur: 0.5 },
     bg: { mode: 'none', color: '#2f6bff', mediaId: '', blur: 14, soft: 3 },
     clothes: { on: false, color: '#111111', strength: 0.85, texture: '' },
-    kf: {}, behind: false, text: '', style: 'clean', shape: '', color: '#ffffff', size: 64,
+    fx: {}, hold: 0, kf: {}, behind: false, text: '', style: 'clean', shape: '', color: '#ffffff', size: 64,
   }, over);
 }
 
