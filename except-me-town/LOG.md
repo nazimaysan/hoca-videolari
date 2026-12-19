@@ -88,3 +88,7 @@
 - Description: In this town, everyone is lucky. The baker finds gold coins in his bread. The mayor wins every game he plays. Even the dragon won a golden prize. Except me. Bricks fall on my head every morning. Then a giant meteor flew toward the town. It hit my head and bounced away. The whole town cheered. I take all the bad luck, so they never get any. So in this town, everyone is lucky, except me. Somebody has to be. #shorts #roblox #story #exceptme #luck #animation
 - Tags: roblox, roblox story, except me, in this town, luck, animation, shorts. category_id 20, made_for_kids false, public.
 - No stats pulled this run (time spent on the render; last numbers are in the 16:23 entry above).
+
+## 2026-12-19 16:23 run (13:23 UTC): pending everyone-is-lucky Short UPLOADED
+- 2026-12-19: "In This Town, Everyone Is Lucky... Except Me" (I take all the town's bad luck) - YouTube aG8RD3wmS-A, public (made 12-18). No new video, no TTS spent (1 upload a day; today's upload is used). Removed the uploaded mp4 from videos/.
+- Stats query was still running in the background at the end of this run, so no 2026-12-19 numbers.
