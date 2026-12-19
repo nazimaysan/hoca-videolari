@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>Hoca Studio</title>
+<meta name="claude:search" content="A browser video editor with a multi-track timeline, preview, inspector and AI tools. Remove or replace the background, recolour clothes, add objects behind a person, add captions and export MP4. Style Lab learns an editing style from reference videos and auto-edits your clips in it. Flat light design similar to CapCut or Premiere.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Anton&family=Bebas+Neue&display=swap">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<div id="app">
+  <!-- left icon rail -->
+  <nav class="rail" id="railL" aria-label="Tools">
+    <button class="rail-btn on" data-panel="ai"><i data-lucide="sparkles"></i><span>AI Studio</span></button>
+    <button class="rail-btn" data-panel="media"><i data-lucide="image"></i><span>Media</span></button>
+    <button class="rail-btn" data-panel="styles"><i data-lucide="wand-2"></i><span>Styles</span></button>
+    <button class="rail-btn" data-panel="captions"><i data-lucide="captions"></i><span>Captions</span></button>
+    <button class="rail-btn" data-panel="objects"><i data-lucide="shapes"></i><span>Objects</span></button>
+    <div class="rail-fill"></div>
+    <button class="rail-btn" id="collapseL"><i data-lucide="panel-left"></i><span>Collapse</span></button>
+  </nav>
+
+  <!-- left panel -->
+  <aside class="side" id="sideL">
+    <section class="panel" data-panel="ai">
+      <h2>AI Studio</h2>
+      <div class="seg" id="aiTabs">
+        <button class="on" data-ai="bg">Background</button>
+        <button data-ai="clothes">Clothes</button>
+        <button data-ai="pro">AI Pro</button>
+      </div>
+
+      <div class="ai-pane" data-ai="bg">
+        <p class="hint">Select a video clip on <b>Video 1</b>. The AI finds the person in every frame, on your device, for free.</p>
+        <div class="card">
+          <label class="lbl">Background</label>
+          <div class="chips" id="bgModes">
+            <button data-bg="none" class="on">Original</button>
+            <button data-bg="blur">Blur</button>
+            <button data-bg="color">Colour</button>
+            <button data-bg="image">Image</button>
+            <button data-bg="video">Video</button>
+            <button data-bg="remove">Transparent</button>
+          </div>
+          <div class="row" id="bgColorRow"><label class="lbl">Colour</label><input type="color" id="bgColor" value="#2f6bff"></div>
+          <div class="row" id="bgMediaRow"><label class="lbl">From media</label><select id="bgMedia"></select></div>
+          <div class="row" id="bgBlurRow"><label class="lbl">Blur</label><input type="range" id="bgBlur" min="2" max="40" value="14"></div>
+          <div class="row"><label class="lbl">Edge softness</label><input type="range" id="edgeSoft" min="0" max="10" value="3"></div>
+        </div>
+        <div class="card">
+          <label class="lbl">Put things behind the person</label>
+          <p class="hint">Add an image or text on the Overlay track, then switch on <b>Behind person</b> in the Inspector. It appears between the background and you.</p>
+          <button class="btn" id="goObjects"><i data-lucide="shapes"></i>Add an object</button>
+        </div>
+      </div>
+
+      <div class="ai-pane" data-ai="clothes" hidden>
+        <p class="hint">Recolour or retexture the clothes in the selected clip. Free and on your device. Turning a shirt into a different garment needs AI Pro.</p>
+        <div class="card">
+          <label class="switch"><input type="checkbox" id="clothesOn"><span>Change clothes</span></label>
+          <label class="lbl">New colour</label>
+          <div class="swatches" id="clothesSwatches"></div>
+          <div class="row"><label class="lbl">Custom</label><input type="color" id="clothesColor" value="#111111"></div>
+          <div class="row"><label class="lbl">Strength</label><input type="range" id="clothesStrength" min="0" max="100" value="85"></div>
+          <div class="row"><label class="lbl">Pattern</label><select id="clothesTexture"><option value="">None</option></select></div>
+          <p class="hint">Pattern uses an image from your Media bin.</p>
+        </div>
+      </div>
+
+      <div class="ai-pane" data-ai="pro" hidden>
+        <p class="hint">Full AI edits: swap a T-shirt for a leather jacket, add a car, change the whole scene. Runs on <b>your Kling account</b> through Claude and uses your Kling credits (billed per second, input video included).</p>
+        <div class="card">
+          <label class="lbl" for="proUrl">Public link to the clip (MP4, 3–10 s, at least 720p)</label>
+          <input id="proUrl" type="url" placeholder="https://…">
+          <label class="lbl" for="proPrompt">What to change</label>
+          <textarea id="proPrompt" rows="4" placeholder="Change his white T-shirt in 视频1 into a black leather jacket. Keep everything else the same."></textarea>
+          <div class="chips" id="proIdeas">
+            <button>Black leather jacket</button><button>Beach at sunset behind</button><button>Add a red sports car behind</button><button>Snow falling</button>
+          </div>
+          <div class="grid2">
+            <div><label class="lbl">Model</label><select id="proModel"><option value="kling-video-o1">Kling O1 edit</option><option value="kling-video-v3_0_omni">Kling 3.0 Omni</option></select></div>
+            <div><label class="lbl">Sound</label><select id="proSound"><option value="keep">Keep original</option><option value="none">None</option></select></div>
+          </div>
+          <button class="btn primary wide" id="proGo"><i data-lucide="sparkles"></i>Generate with Kling</button>
+          <div id="proStatus" class="status"></div>
+        </div>
+        <p class="hint">The result opens as a link. Save it and add it under Media. Kling can't read files straight from this page, so the clip has to be online first.</p>
+      </div>
+    </section>
+
+    <section class="panel" data-panel="media" hidden>
+      <h2>Media</h2>
+      <label class="drop" id="drop">
+        <input type="file" id="fileIn" multiple accept="video/*,image/*,audio/*">
+        <i data-lucide="upload"></i>
+        <b>Add videos, photos or music</b>
+        <span>Tap to choose, or drop files here</span>
+      </label>
+      <div class="media-grid" id="mediaGrid"></div>
+    </section>
+
+    <section class="panel" data-panel="styles" hidden>
+      <h2>Styles</h2>
+      <div class="seg" id="styleTabs">
+        <button class="on" data-st="make">Make a video</button>
+        <button data-st="learn">Learn a style</button>
+      </div>
+      <div class="st-pane" data-st="make">
+        <label class="lbl">1. Pick a style</label>
+        <div class="style-list" id="styleList"></div>
+        <label class="lbl">2. Clips to use</label>
+        <div class="pick-list" id="pickClips"></div>
+        <div class="grid2">
+          <div><label class="lbl">Length (s)</label><input type="number" id="autoLen" value="30" min="5" max="600"></div>
+          <div><label class="lbl">Music</label><select id="autoMusic"><option value="">Clip sound</option></select></div>
+        </div>
+        <label class="lbl" for="autoTitle">Title text (optional)</label>
+        <input id="autoTitle" placeholder="My trip to the mountains">
+        <button class="btn primary wide" id="autoGo"><i data-lucide="clapperboard"></i>Make my video</button>
+        <div id="autoStatus" class="status"></div>
+      </div>
+      <div class="st-pane" data-st="learn" hidden>
+        <p class="hint">Give one or more videos edited the way you like. The app measures their cut speed, beat sync, colour grade, zooms and transitions, and Claude describes the captions and feel. Then the style appears under <b>Make a video</b>.</p>
+        <label class="drop small" id="refDrop">
+          <input type="file" id="refIn" multiple accept="video/*">
+          <i data-lucide="film"></i><b>Add example edits</b><span id="refNames">No videos yet</span>
+        </label>
+        <label class="lbl" for="styleName">Style name</label>
+        <input id="styleName" placeholder="My hype edit">
+        <label class="switch"><input type="checkbox" id="useClaude" checked><span>Ask Claude to look at frames too</span></label>
+        <button class="btn primary wide" id="learnGo"><i data-lucide="scan-eye"></i>Learn this style</button>
+        <div id="learnStatus" class="status"></div>
+        <div id="learnResult"></div>
+      </div>
+    </section>
+
+    <section class="panel" data-panel="captions" hidden>
+      <h2>Captions</h2>
+      <label class="lbl" for="capText">Text</label>
+      <textarea id="capText" rows="3" placeholder="Type your caption…"></textarea>
+      <div class="grid2">
+        <div><label class="lbl">Length (s)</label><input type="number" id="capDur" value="3" min="0.5" step="0.5"></div>
+        <div><label class="lbl">&nbsp;</label><button class="btn primary wide" id="capAdd"><i data-lucide="plus"></i>Add at playhead</button></div>
+      </div>
+      <label class="lbl">Split long text into captions</label>
+      <textarea id="capBulk" rows="4" placeholder="Paste a script. Each sentence becomes a caption."></textarea>
+      <button class="btn wide" id="capBulkGo"><i data-lucide="list-plus"></i>Make captions from script</button>
+      <label class="lbl">Caption style</label>
+      <div class="cap-styles" id="capStyles"></div>
+    </section>
+
+    <section class="panel" data-panel="objects" hidden>
+      <h2>Objects</h2>
+      <label class="lbl">Text</label>
+      <div class="grid2">
+        <input id="objText" placeholder="SALE">
+        <button class="btn primary" id="objTextAdd"><i data-lucide="type"></i>Add text</button>
+      </div>
+      <label class="lbl">Shapes &amp; stickers</label>
+      <div class="stickers" id="stickers"></div>
+      <label class="lbl">Images from Media</label>
+      <div class="media-grid small" id="objMedia"></div>
+      <p class="hint">Objects go on the Overlay track. Use the Inspector to move, scale, keyframe, or place them behind the person.</p>
+    </section>
+  </aside>
+
+  <!-- centre -->
+  <main class="center">
+    <header class="top">
+      <div class="brand"><i data-lucide="clapperboard"></i><b>Hoca Studio</b></div>
+      <div class="top-mid">
+        <select id="aspect" aria-label="Canvas size">
+          <option value="16:9">16:9 Landscape</option>
+          <option value="9:16">9:16 Shorts / Reels</option>
+          <option value="1:1">1:1 Square</option>
+          <option value="4:5">4:5 Portrait</option>
+        </select>
+        <button class="btn ghost" id="newProj"><i data-lucide="file-plus"></i><span>New</span></button>
+      </div>
+      <button class="btn primary" id="exportBtn"><i data-lucide="download"></i><span>Export MP4</span></button>
+    </header>
+
+    <div class="stage" id="stage">
+      <canvas id="view" width="1280" height="720"></canvas>
+      <div class="stage-empty" id="stageEmpty">
+        <i data-lucide="film"></i>
+        <b>Add a video to start</b>
+        <button class="btn primary" id="emptyAdd"><i data-lucide="upload"></i>Add media</button>
+      </div>
+      <div class="busy" id="busy" hidden><div class="spinner"></div><span id="busyText">Loading AI…</span></div>
+    </div>
+
+    <div class="transport">
+      <div class="t-left">
+        <button class="btn ghost" id="undo" title="Undo"><i data-lucide="undo-2"></i><span>Undo</span></button>
+        <button class="btn ghost" id="redo" title="Redo"><i data-lucide="redo-2"></i><span>Redo</span></button>
+      </div>
+      <div class="t-mid">
+        <button class="icon" id="toStart" title="Start"><i data-lucide="skip-back"></i></button>
+        <button class="play" id="play" title="Play"><i data-lucide="play"></i></button>
+        <button class="icon" id="toEnd" title="End"><i data-lucide="skip-forward"></i></button>
+      </div>
+      <div class="t-right"><span class="tc" id="tc">00:00:00.000</span></div>
+    </div>
+
+    <div class="toolbar">
+      <button class="btn ghost" id="kfAdd"><i data-lucide="diamond"></i><span>Add keyframe</span></button>
+      <button class="btn ghost" id="split"><i data-lucide="scissors"></i><span>Split</span></button>
+      <button class="btn ghost" id="dup"><i data-lucide="copy"></i><span>Duplicate</span></button>
+      <button class="btn ghost" id="del"><i data-lucide="trash-2"></i><span>Delete</span></button>
+      <label class="check"><input type="checkbox" id="snap" checked><span>Snap</span></label>
+      <label class="check"><input type="checkbox" id="loop"><span>Loop</span></label>
+    </div>
+
+    <section class="timeline" id="timeline">
+      <div class="tl-head">
+        <b>Timeline</b>
+        <div class="tl-zoom">
+          <button class="icon" id="zOut"><i data-lucide="minus"></i></button>
+          <input type="range" id="zoom" min="10" max="300" value="60" aria-label="Zoom">
+          <button class="icon" id="zIn"><i data-lucide="plus"></i></button>
+        </div>
+      </div>
+      <div class="tl-body" id="tlBody">
+        <div class="tl-labels" id="tlLabels"></div>
+        <div class="tl-scroll" id="tlScroll">
+          <div class="tl-inner" id="tlInner">
+            <div class="ruler" id="ruler"></div>
+            <div class="tracks" id="tracks"></div>
+            <div class="playhead" id="playhead"><span></span></div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- inspector -->
+  <aside class="side right" id="sideR">
+    <h2>Inspector</h2>
+    <div id="insp"><p class="hint pad">Tap a clip on the timeline to edit it.</p></div>
+  </aside>
+  <nav class="rail" id="railR">
+    <button class="rail-btn on" id="inspToggle"><i data-lucide="sliders-horizontal"></i><span>Inspector</span></button>
+    <div class="rail-fill"></div>
+  </nav>
+</div>
+
+<div class="modal" id="exportModal" hidden>
+  <div class="sheet">
+    <h3>Export video</h3>
+    <div class="grid2">
+      <div><label class="lbl">Quality</label><select id="expRes"><option value="720">720p (faster)</option><option value="1080" selected>1080p</option></select></div>
+      <div><label class="lbl">Frame rate</label><select id="expFps"><option>30</option><option>24</option><option>60</option></select></div>
+    </div>
+    <p class="hint">The video plays once from start to end while it records, so export takes as long as the video.</p>
+    <div class="bar"><div id="expBar"></div></div>
+    <div id="expStatus" class="status"></div>
+    <div class="row-end">
+      <button class="btn" id="expCancel">Close</button>
+      <button class="btn primary" id="expGo"><i data-lucide="download"></i>Start export</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast" hidden></div>
+
+<script src="vendor/lucide/lucide.min.js"></script>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
