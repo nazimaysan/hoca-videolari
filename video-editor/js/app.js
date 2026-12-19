@@ -289,7 +289,7 @@ function renderStyles() {
   });
   const cur = allStyles().find(s => s.id === pickedStyle);
   $('autoLogos').hidden = !(cur && cur.logos);
-  if (cur && cur.logos) loadLogos();
+  if (cur && cur.logos) { loadLogos(); ensureBuiltinLogos(cur); }
   icons();
 }
 on('styles', renderStyles);
@@ -300,16 +300,40 @@ function loadLogos() {
   if (!v) return;
   ['autoLogo1', 'autoLogo2'].forEach((id, i) => { if (v[i] && S.media.has(v[i])) $(id).value = v[i]; });
 }
+// the GTA VI style brings its own two logos: added to Media and picked the first time the style is used
+let logoJob = null;
+function ensureBuiltinLogos(st) {
+  if (!logoJob) logoJob = addBuiltinLogos(st).finally(() => { logoJob = null; });
+  return logoJob;
+}
+async function addBuiltinLogos(st) {
+  if (!st || !st.builtinLogos) return;
+  let v = null; try { v = JSON.parse(localStorage.getItem(logoKey(st.id)) || 'null'); } catch {}
+  if (v) return;
+  const ids = [];
+  for (const [url, name] of st.builtinLogos) {
+    let m = [...S.media.values()].find(x => x.name === name && x.type === 'image');
+    if (!m) {
+      try { const r = await fetch(url); if (!r.ok) throw 0; [m] = await importFiles([new File([await r.blob()], name, { type: 'image/png' })]); } catch { m = null; }
+    }
+    ids.push(m ? m.id : '');
+  }
+  if (pickedStyle !== st.id) return;
+  $('autoLogo1').value = ids[0]; $('autoLogo2').value = ids[1];
+  try { localStorage.setItem(logoKey(st.id), JSON.stringify(ids)); } catch {}
+}
 for (const id of ['autoLogo1', 'autoLogo2']) $(id).onchange = () => {
   try { localStorage.setItem(logoKey(pickedStyle), JSON.stringify([$('autoLogo1').value, $('autoLogo2').value])); } catch {}
 };
 function renderPick() {
   const vids = [...S.media.values()].filter(m => m.type === 'video' || m.type === 'image');
-  $('pickClips').innerHTML = vids.length ? vids.map(m => `<label><input type="checkbox" value="${m.id}" checked><span>${esc(m.name)}</span></label>`).join('')
+  const logoNames = new Set(allStyles().flatMap(s => (s.builtinLogos || []).map(l => l[1])));
+  $('pickClips').innerHTML = vids.length ? vids.map(m => `<label><input type="checkbox" value="${m.id}" ${logoNames.has(m.name) ? '' : 'checked'}><span>${esc(m.name)}</span></label>`).join('')
     : '<span class="empty">Add videos or photos in Media first.</span>';
 }
 $('autoGo').onclick = async () => {
   const st = allStyles().find(s => s.id === pickedStyle);
+  if (st && st.builtinLogos) await ensureBuiltinLogos(st);
   const logos = st && st.logos ? [$('autoLogo1').value, $('autoLogo2').value] : [];
   const ids = [...$('pickClips').querySelectorAll('input:checked')].map(i => i.value).filter(id => !logos.includes(id));
   const out = $('autoStatus');

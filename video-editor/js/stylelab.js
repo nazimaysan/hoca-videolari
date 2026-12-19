@@ -33,6 +33,7 @@ export const RECIPES = [
   { id: 'r-hype', name: 'GTA VI trend edit', aspect: '3:4', bpm: 89, caption: 'title', grade: HYPE_GRADE, vignette: 0,
     desc: 'GTA VI trend: cut on every beat, B&W flickers, blur whips, frozen B&W drop to black, then part two',
     titleSpan: [0, 7], punch: 0.07, logos: [{ from: 0, to: 4.33, w: 0.62 }, { from: 5.1, to: 'end', w: 0.62 }],
+    builtinLogos: [['assets/logos/gta6.png', 'GTA VI logo.png'], ['assets/logos/gta5.png', 'GTA V logo.png']],
     intro: [R(0.37, { hold: 0.37, z: 0.06 }), R(0.53), R(0.8, { fx: { bwAt: [[0, 0.13]] } }), R(0.73), R(0.67, { z: 0.1 }), R(0.73),
       R(0.54, { fx: { bw: 1 } }), R(0.73, { hold: 9, fx: { bw: 1, bwDark: 0.15, out: 0.62 }, z: 0 })],
     loop: [R(0.7, { tr: 'flash', td: 0.14, z: 0.12 }), R(0.67, { tr: 'blur', td: 0.2 }), R(0.7), R(0.7, { tr: 'blur', td: 0.22 }),
