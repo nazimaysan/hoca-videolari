@@ -126,7 +126,7 @@ function renderMedia() {
   const opts = (type, none) => `<option value="">${none}</option>` + items.filter(m => type.includes(m.type)).map(m => `<option value="${m.id}">${esc(m.name)}</option>`).join('');
   $('bgMedia').innerHTML = opts(['image', 'video'], 'Choose…');
   $('clothesTexture').innerHTML = opts(['image'], 'None');
-  $('autoMusic').innerHTML = opts(['audio', 'video'], 'Clip sound');
+  { const v = $('autoMusic').value; $('autoMusic').innerHTML = opts(['audio', 'video'], 'Clip sound'); musicChoices(v); }
   for (const id of ['autoLogo1', 'autoLogo2']) { const v = $(id).value; $(id).innerHTML = opts(['image'], 'None'); $(id).value = S.media.has(v) ? v : ''; }
   loadLogos();
   renderPick();
@@ -286,6 +286,7 @@ function renderStyles() {
     pickedStyle = el.dataset.id; renderStyles();
     const st = allStyles().find(s => s.id === pickedStyle);
     if (st && st.recipe) $('autoLen').value = Math.round(st.natural);
+    musicChoices(st && st.song ? '__style' : $('autoMusic').value);
   });
   const cur = allStyles().find(s => s.id === pickedStyle);
   $('autoLogos').hidden = !(cur && cur.logos);
@@ -301,6 +302,20 @@ function loadLogos() {
   ['autoLogo1', 'autoLogo2'].forEach((id, i) => { if (v[i] && S.media.has(v[i])) $(id).value = v[i]; });
 }
 // the GTA VI style brings its own two logos: added to Media and picked the first time the style is used
+// files that ship with a style (its song, its logos): added to Media once, then reused by name
+async function builtinMedia(url, name, type) {
+  let m = [...S.media.values()].find(x => x.name === name && x.type === type.split('/')[0]);
+  if (m) return m;
+  try { const r = await fetch(url); if (!r.ok) return null; [m] = await importFiles([new File([await r.blob()], name, { type })]); return m || null; }
+  catch { return null; }
+}
+// "Style's song" leads the music list for styles that bring their own song
+function musicChoices(keep) {
+  const sel = $('autoMusic'); const st = allStyles().find(s => s.id === pickedStyle);
+  const old = sel.querySelector('option[value="__style"]'); if (old) old.remove();
+  if (st && st.song) sel.insertAdjacentHTML('afterbegin', `<option value="__style">Style's song</option>`);
+  if (keep !== undefined) sel.value = [...sel.options].some(o => o.value === keep) ? keep : (st && st.song ? '__style' : '');
+}
 let logoJob = null;
 function ensureBuiltinLogos(st) {
   if (!logoJob) logoJob = addBuiltinLogos(st).finally(() => { logoJob = null; });
@@ -312,10 +327,7 @@ async function addBuiltinLogos(st) {
   if (v) return;
   const ids = [];
   for (const [url, name] of st.builtinLogos) {
-    let m = [...S.media.values()].find(x => x.name === name && x.type === 'image');
-    if (!m) {
-      try { const r = await fetch(url); if (!r.ok) throw 0; [m] = await importFiles([new File([await r.blob()], name, { type: 'image/png' })]); } catch { m = null; }
-    }
+    const m = await builtinMedia(url, name, 'image/png');
     ids.push(m ? m.id : '');
   }
   if (pickedStyle !== st.id) return;
@@ -333,15 +345,22 @@ function renderPick() {
 }
 $('autoGo').onclick = async () => {
   const st = allStyles().find(s => s.id === pickedStyle);
+  const out = $('autoStatus');
   if (st && st.builtinLogos) await ensureBuiltinLogos(st);
   const logos = st && st.logos ? [$('autoLogo1').value, $('autoLogo2').value] : [];
+  let musicId = $('autoMusic').value, styleSong = false;
+  if (musicId === '__style') {
+    out.className = 'status'; out.textContent = 'Adding the style\'s song…';
+    const m = st.song ? await builtinMedia(st.song[0], st.song[1], 'audio/mpeg') : null;
+    musicId = m ? m.id : ''; styleSong = !!m;
+    musicChoices('__style');
+  }
   const ids = [...$('pickClips').querySelectorAll('input:checked')].map(i => i.value).filter(id => !logos.includes(id));
-  const out = $('autoStatus');
   if (!st) return;
   if (!ids.length) { out.className = 'status err'; out.textContent = 'Pick at least one clip.'; return; }
   out.className = 'status'; out.textContent = 'Editing…';
   try {
-    const r = await makeVideo({ style: st, mediaIds: ids, length: +$('autoLen').value || 30, musicId: $('autoMusic').value, title: $('autoTitle').value.trim(), logos });
+    const r = await makeVideo({ style: st, mediaIds: ids, length: +$('autoLen').value || 30, musicId, styleSong, title: $('autoTitle').value.trim(), logos });
     out.className = 'status ok';
     out.textContent = `Made ${r.shots} shots, ${r.length.toFixed(1)}s${r.beat ? `, cut to the beat at ${r.bpm} BPM` : ''}. Press play.`;
     seek(0);

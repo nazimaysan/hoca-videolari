@@ -34,6 +34,7 @@ export const RECIPES = [
     desc: 'GTA VI trend: cut on every beat, B&W flickers, blur whips, frozen B&W drop to black, then part two',
     titleSpan: [0, 7], punch: 0.07, logos: [{ from: 0, to: 4.33, w: 0.4 }, { from: 5.1, to: 'end', w: 0.4 }],
     builtinLogos: [['assets/logos/gta6.png', 'GTA VI logo.png'], ['assets/logos/gta5.png', 'GTA V logo.png']],
+    song: ['assets/music/gta-vi-trend.mp3', 'GTA VI trend song.mp3'],
     intro: [R(0.37, { hold: 0.37, z: 0.06 }), R(0.53), R(0.8, { fx: { bwAt: [[0, 0.13]] } }), R(0.73), R(0.67, { z: 0.1 }), R(0.73),
       R(0.54, { fx: { bw: 1 } }), R(0.73, { hold: 9, fx: { bw: 1, bwDark: 0.15, out: 0.62 }, z: 0 })],
     loop: [R(0.7, { tr: 'flash', td: 0.14, z: 0.12 }), R(0.67, { tr: 'blur', td: 0.2 }), R(0.7), R(0.7, { tr: 'blur', td: 0.22 }),
@@ -43,7 +44,7 @@ export const RECIPES = [
     outro: [R(0.9, { fx: { out: 0.35 } })] },
   { id: 'r-reveal', name: 'Cinematic reveal', aspect: '4:3', bpm: 143.6, caption: 'title', grade: REVEAL_GRADE, vignette: 0.7,
     desc: 'Slow intro: freeze frame, B&W background with the player in colour, dissolves. Then the drop: dark teal action on the beat',
-    titleSpan: [0.5, 4.9], punch: 0.07,
+    titleSpan: [0.5, 4.9], punch: 0.07, song: ['assets/music/cinematic-reveal.mp3', 'Cinematic reveal song.mp3'],
     intro: [R(1.83, { hold: 1.0, fx: { bwBg: 1, colorAt: [[0, 0.4]] }, z: 0.05 }), R(0.8, { tr: 'blur', td: 0.35, hold: 0.2, fx: { bwBg: 1 } }),
       R(0.97, { tr: 'blur', td: 0.35, fx: { bwBg: 1 } }), R(1.33, { tr: 'dissolve', td: 0.8, hold: 0.25, fx: { bwBg: 1 } }),
       R(2.4, { tr: 'dissolve', td: 1.2, sp: 0.6, z: 0.1 })],
@@ -52,7 +53,7 @@ export const RECIPES = [
     outro: [R(1.37, { tr: 'blur', td: 0.3, fx: { out: 1.0 } })] },
   { id: 'r-story', name: 'Match story', aspect: '4:3', bpm: 103.4, caption: 'minimal', grade: STORY_GRADE, vignette: 0.35,
     desc: 'Walkout to celebration: quick blur cuts, short ghost dissolves, faded film colour, flashes when the beat returns',
-    titleSpan: [0, 3], punch: 0.06,
+    titleSpan: [0, 3], punch: 0.06, song: ['assets/music/match-story.mp3', 'Match story song.mp3'],
     intro: [R(0.63, { tr: 'dip', td: 0.3 }), R(0.57, { tr: 'blur', td: 0.15 }), R(0.67, { tr: 'blur', td: 0.15 }), R(0.53, { tr: 'blur', td: 0.15 }),
       R(0.67, { tr: 'dissolve', td: 0.13 }), R(1.2, { tr: 'dissolve', td: 0.13 }), R(3.4, { tr: 'dissolve', td: 0.13, sp: 0.6, z: 0.12 })],
     loop: [R(1.86, { tr: 'flash', td: 0.14, fx: { bwAt: [[0, 0.07]] } }), R(0.6, { tr: 'blur', td: 0.15 }), R(0.5), R(1.84, { tr: 'dissolve', td: 0.2 }),
@@ -254,9 +255,11 @@ Reply with JSON only: {"summary": "one short sentence describing the editing sty
 function rnd(seed) { let s = seed >>> 0 || 1; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296); }
 
 // recipe edit: intro once, loop until the outro, outro once; tempo follows the music when there is one
-async function makeRecipe(style, vids, music, total, title, r, logos = []) {
+async function makeRecipe(style, vids, music, total, title, r, logos = [], styleSong = false) {
   let k = 1, bpm = null;
-  if (music) {
+  // the style's own song is the one the cuts were measured on: keep the timing exactly
+  if (music && styleSong) bpm = style.bpm;
+  else if (music) {
     try { const b = beatInfo(await decodeAudio(music.blob)); if (b && b.bpm) { bpm = b.bpm; k = style.bpm / bpm; while (k > 1.45) k /= 2; while (k < 0.7) k *= 2; } } catch {}
   }
   const outroLen = sum(style.outro) * k;
@@ -307,13 +310,13 @@ async function makeRecipe(style, vids, music, total, title, r, logos = []) {
   return { shots: plan.length, length: at, beat: !!bpm, bpm: bpm && Math.round(bpm) };
 }
 
-export async function makeVideo({ style, mediaIds, length, musicId, title, logos }) {
+export async function makeVideo({ style, mediaIds, length, musicId, title, logos, styleSong }) {
   const r = rnd(Date.now() & 0xffff);
   const vids = mediaIds.map(id => S.media.get(id)).filter(m => m && (m.type === 'video' || m.type === 'image'));
   if (!vids.length) throw new Error('Pick at least one video or photo.');
   const music = musicId ? S.media.get(musicId) : null;
   const total = Math.max(3, Math.min(length || 30, 600));
-  if (style.recipe) return makeRecipe(style, vids, music, total, title, r, logos);
+  if (style.recipe) return makeRecipe(style, vids, music, total, title, r, logos, styleSong);
   // shot lengths
   let lens = [];
   const sampleLen = () => {
