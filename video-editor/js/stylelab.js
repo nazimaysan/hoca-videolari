@@ -32,7 +32,7 @@ const STORY_GRADE = { bright: -0.06, contrast: -0.06, sat: -0.26, temp: 0.06, ti
 export const RECIPES = [
   { id: 'r-hype', name: 'GTA VI trend edit', aspect: '3:4', bpm: 89, caption: 'title', grade: HYPE_GRADE, vignette: 0,
     desc: 'GTA VI trend: cut on every beat, B&W flickers, blur whips, frozen B&W drop to black, then part two',
-    titleSpan: [0, 7], punch: 0.07,
+    titleSpan: [0, 7], punch: 0.07, logos: [{ from: 0, to: 4.33, w: 0.62 }, { from: 5.1, to: 'end', w: 0.62 }],
     intro: [R(0.37, { hold: 0.37, z: 0.06 }), R(0.53), R(0.8, { fx: { bwAt: [[0, 0.13]] } }), R(0.73), R(0.67, { z: 0.1 }), R(0.73),
       R(0.54, { fx: { bw: 1 } }), R(0.73, { hold: 9, fx: { bw: 1, bwDark: 0.15, out: 0.62 }, z: 0 })],
     loop: [R(0.7, { tr: 'flash', td: 0.14, z: 0.12 }), R(0.67, { tr: 'blur', td: 0.2 }), R(0.7), R(0.7, { tr: 'blur', td: 0.22 }),
@@ -253,7 +253,7 @@ Reply with JSON only: {"summary": "one short sentence describing the editing sty
 function rnd(seed) { let s = seed >>> 0 || 1; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296); }
 
 // recipe edit: intro once, loop until the outro, outro once; tempo follows the music when there is one
-async function makeRecipe(style, vids, music, total, title, r) {
+async function makeRecipe(style, vids, music, total, title, r, logos = []) {
   let k = 1, bpm = null;
   if (music) {
     try { const b = beatInfo(await decodeAudio(music.blob)); if (b && b.bpm) { bpm = b.bpm; k = style.bpm / bpm; while (k > 1.45) k /= 2; while (k < 0.7) k *= 2; } } catch {}
@@ -265,7 +265,7 @@ async function makeRecipe(style, vids, music, total, title, r) {
   let i = 0; while (t + outroLen < total - 0.25 && i < 2000) { const x = style.loop[i++ % style.loop.length]; if (t + x.d * k > total - outroLen + 0.2) break; push(x); }
   style.outro.forEach(push);
   S.project.aspect = style.aspect;
-  S.project.clips = S.project.clips.filter(c => c.track === 'overlay');
+  S.project.clips = S.project.clips.filter(c => c.track === 'overlay' && !c.auto);
   const cursor = new Map(vids.map(m => [m.id, m.type === 'video' ? Math.min(m.dur * 0.1, 1) : 0]));
   let at = 0;
   plan.forEach((x, n) => {
@@ -287,23 +287,32 @@ async function makeRecipe(style, vids, music, total, title, r) {
     S.project.clips.push(c); at += x.d;
   });
   if (music) S.project.clips.push(makeClip({ type: 'audio', mediaId: music.id, track: 'a1', start: 0, dur: Math.min(at, music.dur), in: 0 }));
+  const endBody = at - sum(style.outro) * k;
+  let logoOn = false;
+  (style.logos || []).forEach((L, i) => {
+    const m = S.media.get(logos[i]); if (!m || m.type !== 'image') return; logoOn = true;
+    const a = L.from * k, b = L.to === 'end' ? endBody : Math.min(L.to * k, at);
+    if (b - a < 0.2) return;
+    S.project.clips.push(makeClip({ type: 'image', mediaId: m.id, track: 'overlay', start: +a.toFixed(3), dur: +(b - a).toFixed(3), fit: 'fit', auto: true,
+      scale: L.w, trans: { type: 'zoom', dur: 0.25 } }));
+  });
   if (title) {
     const [, PH] = dims(); const [a, b] = style.titleSpan.map(v => v * k);
     S.project.clips.push(makeClip({ type: 'caption', track: 'cap', start: +a.toFixed(3), dur: +Math.min(b - a, at - a).toFixed(3), text: title, style: style.caption,
-      y: style.caption === 'title' ? 0 : PH * 0.32, size: style.caption === 'title' ? 120 : 64, trans: { type: 'fade', dur: 0.25 } }));
+      y: style.caption === 'title' && !logoOn ? 0 : PH * 0.32, size: style.caption === 'title' && !logoOn ? 120 : 64, trans: { type: 'fade', dur: 0.25 } }));
   }
   S.sel = null; S.t = 0;
   commit(); emit('aspect');
   return { shots: plan.length, length: at, beat: !!bpm, bpm: bpm && Math.round(bpm) };
 }
 
-export async function makeVideo({ style, mediaIds, length, musicId, title }) {
+export async function makeVideo({ style, mediaIds, length, musicId, title, logos }) {
   const r = rnd(Date.now() & 0xffff);
   const vids = mediaIds.map(id => S.media.get(id)).filter(m => m && (m.type === 'video' || m.type === 'image'));
   if (!vids.length) throw new Error('Pick at least one video or photo.');
   const music = musicId ? S.media.get(musicId) : null;
   const total = Math.max(3, Math.min(length || 30, 600));
-  if (style.recipe) return makeRecipe(style, vids, music, total, title, r);
+  if (style.recipe) return makeRecipe(style, vids, music, total, title, r, logos);
   // shot lengths
   let lens = [];
   const sampleLen = () => {

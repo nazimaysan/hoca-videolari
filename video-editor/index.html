@@ -116,6 +116,13 @@
           <div><label class="lbl">Length (s)</label><input type="number" id="autoLen" value="16" min="5" max="600"></div>
           <div><label class="lbl">Music</label><select id="autoMusic"><option value="">Clip sound</option></select></div>
         </div>
+        <div id="autoLogos" hidden>
+          <p class="hint">Logos: add your logo images (PNG with a see-through background works best) in Media, then pick them here. Logo 1 shows in part one, logo 2 after the drop. The app remembers them for this style.</p>
+          <div class="grid2">
+            <div><label class="lbl" for="autoLogo1">Logo 1</label><select id="autoLogo1"></select></div>
+            <div><label class="lbl" for="autoLogo2">Logo 2</label><select id="autoLogo2"></select></div>
+          </div>
+        </div>
         <label class="lbl" for="autoTitle">Title text (optional)</label>
         <input id="autoTitle" placeholder="My trip to the mountains">
         <button class="btn primary wide" id="autoGo"><i data-lucide="clapperboard"></i>Make my video</button>

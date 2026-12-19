@@ -127,6 +127,8 @@ function renderMedia() {
   $('bgMedia').innerHTML = opts(['image', 'video'], 'Choose…');
   $('clothesTexture').innerHTML = opts(['image'], 'None');
   $('autoMusic').innerHTML = opts(['audio', 'video'], 'Clip sound');
+  for (const id of ['autoLogo1', 'autoLogo2']) { const v = $(id).value; $(id).innerHTML = opts(['image'], 'None'); $(id).value = S.media.has(v) ? v : ''; }
+  loadLogos();
   renderPick();
   syncAI();
   icons();
@@ -285,9 +287,22 @@ function renderStyles() {
     const st = allStyles().find(s => s.id === pickedStyle);
     if (st && st.recipe) $('autoLen').value = Math.round(st.natural);
   });
+  const cur = allStyles().find(s => s.id === pickedStyle);
+  $('autoLogos').hidden = !(cur && cur.logos);
+  if (cur && cur.logos) loadLogos();
   icons();
 }
 on('styles', renderStyles);
+// logos picked for a style are remembered and filled in whenever that style is picked again
+const logoKey = id => 'hoca-logos:' + id;
+function loadLogos() {
+  let v = null; try { v = JSON.parse(localStorage.getItem(logoKey(pickedStyle)) || 'null'); } catch {}
+  if (!v) return;
+  ['autoLogo1', 'autoLogo2'].forEach((id, i) => { if (v[i] && S.media.has(v[i])) $(id).value = v[i]; });
+}
+for (const id of ['autoLogo1', 'autoLogo2']) $(id).onchange = () => {
+  try { localStorage.setItem(logoKey(pickedStyle), JSON.stringify([$('autoLogo1').value, $('autoLogo2').value])); } catch {}
+};
 function renderPick() {
   const vids = [...S.media.values()].filter(m => m.type === 'video' || m.type === 'image');
   $('pickClips').innerHTML = vids.length ? vids.map(m => `<label><input type="checkbox" value="${m.id}" checked><span>${esc(m.name)}</span></label>`).join('')
@@ -295,13 +310,14 @@ function renderPick() {
 }
 $('autoGo').onclick = async () => {
   const st = allStyles().find(s => s.id === pickedStyle);
-  const ids = [...$('pickClips').querySelectorAll('input:checked')].map(i => i.value);
+  const logos = st && st.logos ? [$('autoLogo1').value, $('autoLogo2').value] : [];
+  const ids = [...$('pickClips').querySelectorAll('input:checked')].map(i => i.value).filter(id => !logos.includes(id));
   const out = $('autoStatus');
   if (!st) return;
   if (!ids.length) { out.className = 'status err'; out.textContent = 'Pick at least one clip.'; return; }
   out.className = 'status'; out.textContent = 'Editing…';
   try {
-    const r = await makeVideo({ style: st, mediaIds: ids, length: +$('autoLen').value || 30, musicId: $('autoMusic').value, title: $('autoTitle').value.trim() });
+    const r = await makeVideo({ style: st, mediaIds: ids, length: +$('autoLen').value || 30, musicId: $('autoMusic').value, title: $('autoTitle').value.trim(), logos });
     out.className = 'status ok';
     out.textContent = `Made ${r.shots} shots, ${r.length.toFixed(1)}s${r.beat ? `, cut to the beat at ${r.bpm} BPM` : ''}. Press play.`;
     seek(0);
