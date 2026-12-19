@@ -23,7 +23,7 @@ toks = []
 for sp, phrase in json.load(open(script, encoding='utf-8')):
     for w in phrase.replace('-', ' ').split():
         toks.append((w.strip('"“”'), sp))
-d = Decoder(samprate=16000, bestpath=False)
+d = Decoder(samprate=16000, bestpath=False, beam=1e-120, wbeam=1e-100, pbeam=1e-120, maxhmmpf=-1)
 norm = lambda w: re.sub(r"[^a-z']", '', w.lower().replace('’', "'"))
 words = [norm(w) for w, _ in toks]
 missing = sorted({w for w in words if w and d.lookup_word(w) is None})
