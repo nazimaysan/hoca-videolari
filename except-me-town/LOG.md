@@ -92,3 +92,4 @@
 ## 2026-12-19 16:23 run (13:23 UTC): pending everyone-is-lucky Short UPLOADED
 - 2026-12-19: "In This Town, Everyone Is Lucky... Except Me" (I take all the town's bad luck) - YouTube aG8RD3wmS-A, public (made 12-18). No new video, no TTS spent (1 upload a day; today's upload is used). Removed the uploaded mp4 from videos/.
 - Stats query was still running in the background at the end of this run, so no 2026-12-19 numbers.
+- 2026-12-19 stats (last 30d): Forgets-yesterday 5188 views (best by far), Pet Dragon 2432, Superpower 2124, Dog tricks 1796, Afraid-of-dark 1574, Snowman 1490, Gaming PC 1436, Shadow 1431, Team Gobert 1425, Level 1375; invited-to-party, sleeps-at-night not reported yet. Mystery/twist-memory format wins; level (number gag) is weakest.
