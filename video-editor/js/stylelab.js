@@ -30,8 +30,8 @@ const REVEAL_GRADE = { bright: -0.14, contrast: 0.26, sat: 0.04, temp: -0.12, ti
 const STORY_GRADE = { bright: -0.06, contrast: -0.06, sat: -0.26, temp: 0.06, tint: 0, shadow: '#363c42', high: '#e8d9bd', split: 0.4 };
 
 export const RECIPES = [
-  { id: 'r-hype', name: 'Player hype · flash & drop', aspect: '3:4', bpm: 89, caption: 'title', grade: HYPE_GRADE, vignette: 0,
-    desc: 'Cut on every beat (~0.67s), B&W flicker frames, motion-blur whips, a frozen B&W drop to black',
+  { id: 'r-hype', name: 'GTA VI trend edit', aspect: '3:4', bpm: 89, caption: 'title', grade: HYPE_GRADE, vignette: 0,
+    desc: 'GTA VI trend: cut on every beat, B&W flickers, blur whips, frozen B&W drop to black, then part two',
     titleSpan: [0, 7], punch: 0.07,
     intro: [R(0.37, { hold: 0.37, z: 0.06 }), R(0.53), R(0.8, { fx: { bwAt: [[0, 0.13]] } }), R(0.73), R(0.67, { z: 0.1 }), R(0.73),
       R(0.54, { fx: { bw: 1 } }), R(0.73, { hold: 9, fx: { bw: 1, bwDark: 0.15, out: 0.62 }, z: 0 })],
