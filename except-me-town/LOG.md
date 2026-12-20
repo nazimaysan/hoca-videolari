@@ -107,3 +107,12 @@
 ## 2026-12-20 16:23 run (13:23 UTC): pending reads-minds Short UPLOADED
 - 2026-12-20: "In This Town, Everyone Can Read Minds... Except Me" (my mind is full of singing hamsters) - YouTube if5X9FEuNAE, public (made 12-19). No new video, no TTS spent (1 upload a day; today's upload is used). Removed the uploaded mp4 from videos/.
 - No stats pulled this run.
+
+## 2026-12-20 20:41 run (17:41 UTC): new Short made, upload PENDING
+- Upload tried once, refused (Windsor free plan: 1 upload a day, used by the 16:23 run; resets midnight Pacific = 08:00 UTC 2026-12-21). Not retried. The next run after the reset uploads this file (no new TTS needed), then adds the video id here. Do not remove the file before that.
+- File: except-me-town/videos/everyone-tells-truth.mp4 (23.5 s, 1080x1920, checked). TTS: 408 Fish credits.
+- Topic (now used): everyone tells the truth, except me (I lie to a hungry dragon: "nobody is here"; somebody has to lie).
+- Title: In This Town, Everyone Tells the Truth... Except Me 🤥 #shorts
+- Description: In this town, everyone always tells the truth. The baker says his bread tastes burnt. The mayor says he is bald under his hat. Even the dragon says he is hungry. Except me. I lie all day. Then the hungry dragon landed and asked, is anyone hiding here? Everyone said yes, behind the fountain. I said, nobody is here, and he flew away. So in this town, everyone tells the truth, except me. Somebody has to lie. #shorts #roblox #story #exceptme #truth #animation
+- Tags: roblox, roblox story, except me, in this town, truth, animation, shorts. category_id 20, made_for_kids false, public.
+- 2026-12-20 stats (last 30d, Windsor): Forgets-yesterday 5763 views (best), Pet Dragon 2432, Superpower 2120, Dog tricks 1796, Afraid-of-dark 1628, Snowman 1490, Gaming PC 1437, Shadow 1458, Team Gobert 1425, Level 1374, Invited-to-party 1301; sleeps-at-night, lucky, reads-minds not reported yet.
