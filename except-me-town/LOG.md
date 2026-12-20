@@ -103,3 +103,7 @@
 - Tags: roblox, roblox story, except me, in this town, mind reading, animation, shorts. category_id 20, made_for_kids false, public.
 - Engine note: align.py now uses a wide beam (beam=1e-120 etc.) because forced alignment failed on this 87-word script with the default beam. Kit copy in the repo is updated. Avoid cameras with wide boxes near z<-3 (inside shop row, black/red wall).
 - No stats pulled this run.
+
+## 2026-12-20 16:23 run (13:23 UTC): pending reads-minds Short UPLOADED
+- 2026-12-20: "In This Town, Everyone Can Read Minds... Except Me" (my mind is full of singing hamsters) - YouTube if5X9FEuNAE, public (made 12-19). No new video, no TTS spent (1 upload a day; today's upload is used). Removed the uploaded mp4 from videos/.
+- No stats pulled this run.
