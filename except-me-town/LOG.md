@@ -120,3 +120,12 @@
 ## 2026-12-21 16:23 run (13:23 UTC): pending tells-truth Short UPLOADED
 - 2026-12-21: "In This Town, Everyone Tells the Truth... Except Me" (I lie to a hungry dragon) - YouTube ilFsTlarHsA, public (made 12-20). No new video, no TTS spent (1 upload a day; today's upload is used). Removed the uploaded mp4 from videos/.
 - 2026-12-21 stats (last 30d): Forgets-yesterday 5940 views/+4 subs (best), Pet Dragon 2434/+5, Superpower 2122/+3, Dog tricks 1797/+1, Afraid-of-dark 1636/+0, Snowman 1490/+3, Shadow 1458/+1, Gaming PC 1439/+3, Team Gobert 1425/+4, Level 1376/+4, Invited 1323/+1, Sleeps-at-night 1206/+2; lucky, reads-minds, tells-truth not reported yet.
+
+## 2026-12-21 20:41 run (17:41 UTC): new Short made, upload PENDING
+- Upload tried once, refused (Windsor free plan: 1 upload a day, used by the 16:23 run; resets midnight Pacific = 08:00 UTC 2026-12-22). Not retried. The next run after the reset uploads this file (no new TTS needed), then adds the video id here. Do not remove the file before that.
+- File: except-me-town/videos/everyone-freezes-at-nine.mp4 (23.9 s, 1080x1920, checked). TTS: 441 Fish credits.
+- Topic (now used): everyone freezes when the clock strikes nine, except me (the mayor moves too and steals the gold; I only pretend to freeze).
+- Title: In This Town, Everyone Freezes at Nine... Except Me 🕘 #shorts
+- Description: In this town, everyone freezes when the clock strikes nine. Except me. The baker stops with bread in the air. The mayor stops on one foot. Even the dragon stops in the sky. So every night, I put party hats on them. Then one night, somebody else moved. It was the mayor. He was stealing everyone's gold. He turned around, so I froze. He stared at me for a very long time. Now I only pretend, because in this town, everyone freezes, except me. #shorts #roblox #story #exceptme #mystery #animation
+- Tags: roblox, roblox story, except me, in this town, time freeze, mystery, animation, shorts. category_id 20, made_for_kids false, public.
+- Stats NOT available: Windsor get_data refused ("reads are paused because you have 2 accounts connected (instagram, youtube) and your Free plan includes 1 account"). Owner must disconnect one account or upgrade; told the owner.
