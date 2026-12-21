@@ -116,3 +116,6 @@
 - Description: In this town, everyone always tells the truth. The baker says his bread tastes burnt. The mayor says he is bald under his hat. Even the dragon says he is hungry. Except me. I lie all day. Then the hungry dragon landed and asked, is anyone hiding here? Everyone said yes, behind the fountain. I said, nobody is here, and he flew away. So in this town, everyone tells the truth, except me. Somebody has to lie. #shorts #roblox #story #exceptme #truth #animation
 - Tags: roblox, roblox story, except me, in this town, truth, animation, shorts. category_id 20, made_for_kids false, public.
 - 2026-12-20 stats (last 30d, Windsor): Forgets-yesterday 5763 views (best), Pet Dragon 2432, Superpower 2120, Dog tricks 1796, Afraid-of-dark 1628, Snowman 1490, Gaming PC 1437, Shadow 1458, Team Gobert 1425, Level 1374, Invited-to-party 1301; sleeps-at-night, lucky, reads-minds not reported yet.
+
+## 2026-12-21 16:23 run (13:23 UTC): pending tells-truth Short UPLOADED
+- 2026-12-21: "In This Town, Everyone Tells the Truth... Except Me" (I lie to a hungry dragon) - YouTube ilFsTlarHsA, public (made 12-20). No new video, no TTS spent (1 upload a day; today's upload is used). Removed the uploaded mp4 from videos/.
