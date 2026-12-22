@@ -129,3 +129,7 @@
 - Description: In this town, everyone freezes when the clock strikes nine. Except me. The baker stops with bread in the air. The mayor stops on one foot. Even the dragon stops in the sky. So every night, I put party hats on them. Then one night, somebody else moved. It was the mayor. He was stealing everyone's gold. He turned around, so I froze. He stared at me for a very long time. Now I only pretend, because in this town, everyone freezes, except me. #shorts #roblox #story #exceptme #mystery #animation
 - Tags: roblox, roblox story, except me, in this town, time freeze, mystery, animation, shorts. category_id 20, made_for_kids false, public.
 - Stats NOT available: Windsor get_data refused ("reads are paused because you have 2 accounts connected (instagram, youtube) and your Free plan includes 1 account"). Owner must disconnect one account or upgrade; told the owner.
+
+## 2026-12-22 16:23 run (13:23 UTC): pending freezes-at-nine Short UPLOADED
+- 2026-12-22: "In This Town, Everyone Freezes at Nine... Except Me" (the mayor moves too and steals the gold; I only pretend) - YouTube S1mJ4OGDBXY, public (made 12-21). No new video, no TTS spent (1 upload a day; today's upload is used; the 20:41 run makes the next one). Removed the uploaded mp4 from videos/.
+- No stats pulled this run (Windsor reads were paused on 12-21: 2 accounts connected, Free plan allows 1).
