@@ -133,3 +133,12 @@
 ## 2026-12-22 16:23 run (13:23 UTC): pending freezes-at-nine Short UPLOADED
 - 2026-12-22: "In This Town, Everyone Freezes at Nine... Except Me" (the mayor moves too and steals the gold; I only pretend) - YouTube S1mJ4OGDBXY, public (made 12-21). No new video, no TTS spent (1 upload a day; today's upload is used; the 20:41 run makes the next one). Removed the uploaded mp4 from videos/.
 - No stats pulled this run (Windsor reads were paused on 12-21: 2 accounts connected, Free plan allows 1).
+
+## 2026-12-22 20:41 run (17:41 UTC): new Short made, upload PENDING
+- Upload tried once, refused (Windsor free plan: 1 upload a day, used by the 16:23 run; resets midnight Pacific = 08:00 UTC 2026-12-23). Not retried. The next run after the reset uploads this file (no new TTS needed), then adds the video id here. Do not remove the file before that.
+- File: except-me-town/videos/everyone-gets-a-gift.mp4 (20.7 s, 1080x1920, checked). TTS: about 340 Fish credits ($0.0053).
+- Topic (now used): everyone gets a gift before Christmas, except me (my box is empty; a monster steals all the gifts, tries mine and gets sucked in; the empty box was a trap).
+- Title: In This Town, Everyone Gets a Gift... Except Me 🎁 #shorts
+- Description: In this town, everyone gets a gift before Christmas. The baker got a golden oven. The knight got a diamond sword. Even the dragon got a giant fish. Except me. My box was always empty. Then a monster stole every gift in town. It grabbed my box, and the monster got sucked inside. My empty box was a trap. So in this town, everyone gets a gift, except me. #shorts #roblox #story #exceptme #christmas #animation
+- Tags: roblox, roblox story, except me, in this town, christmas, animation, shorts. category_id 20, made_for_kids false, public.
+- No stats pulled this run (Windsor reads were paused on 12-21: 2 accounts connected, Free plan allows 1).
