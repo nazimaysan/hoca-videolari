@@ -142,3 +142,7 @@
 - Description: In this town, everyone gets a gift before Christmas. The baker got a golden oven. The knight got a diamond sword. Even the dragon got a giant fish. Except me. My box was always empty. Then a monster stole every gift in town. It grabbed my box, and the monster got sucked inside. My empty box was a trap. So in this town, everyone gets a gift, except me. #shorts #roblox #story #exceptme #christmas #animation
 - Tags: roblox, roblox story, except me, in this town, christmas, animation, shorts. category_id 20, made_for_kids false, public.
 - No stats pulled this run (Windsor reads were paused on 12-21: 2 accounts connected, Free plan allows 1).
+
+## 2026-12-23 16:23 run (13:23 UTC): pending everyone-gets-a-gift Short UPLOADED
+- 2026-12-23: "In This Town, Everyone Gets a Gift... Except Me" (empty box was a trap for the gift-stealing monster) - YouTube ngZLH5n1RpY, public (made 12-22). No new video, no TTS spent (1 upload a day; today's upload is used; the 20:41 run makes the next one). Removed the uploaded mp4 from videos/.
+- No stats pulled this run (Windsor reads paused since 12-21: 2 accounts connected, Free plan allows 1). Final 14-day report is due after 2026-12-26.
