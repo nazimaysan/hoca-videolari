@@ -146,3 +146,12 @@
 ## 2026-12-23 16:23 run (13:23 UTC): pending everyone-gets-a-gift Short UPLOADED
 - 2026-12-23: "In This Town, Everyone Gets a Gift... Except Me" (empty box was a trap for the gift-stealing monster) - YouTube ngZLH5n1RpY, public (made 12-22). No new video, no TTS spent (1 upload a day; today's upload is used; the 20:41 run makes the next one). Removed the uploaded mp4 from videos/.
 - No stats pulled this run (Windsor reads paused since 12-21: 2 accounts connected, Free plan allows 1). Final 14-day report is due after 2026-12-26.
+
+## 2026-12-23 20:41 run (17:41 UTC): new Short made, upload PENDING
+- Upload tried once, refused (Windsor free plan: 1 upload a day, used by the 16:23 run; resets midnight Pacific = 08:00 UTC 2026-12-24). Not retried. The next run after the reset uploads this file (no new TTS needed), then adds the video id here. Do not remove the file before that.
+- File: except-me-town/videos/everyone-talks-to-animals.mp4 (22.2 s, 1080x1920, checked). TTS: about 380 Fish credits ($0.0057).
+- Topic (now used): everyone can talk to animals, except me (animals never speak to me, they bow; the cat says I am their king and kings only listen).
+- Title: In This Town, Everyone Can Talk to Animals... Except Me 🐱 #shorts
+- Description: In this town, everyone can talk to animals. The baker chats with his cat. The mayor argues with an owl. Even the dragon gossips with a fox. Except me. No animal ever says a word to me. They just bow when I walk past. One day, I asked the cat why. He whispered, because you are our king, and kings only listen. So in this town, everyone talks to animals, except me. Mine only listen. #shorts #roblox #story #exceptme #animals #animation
+- Tags: roblox, roblox story, except me, in this town, animals, animation, shorts. category_id 20, made_for_kids false, public.
+- Note: execute_action needs param name `account` (not account_id) for Windsor. Dragon in shots needs scale ~2.2 (critters 1.5-1.8). No stats pulled (Windsor reads paused: 2 accounts connected, Free plan allows 1). Final 14-day report due after 2026-12-26.
