@@ -159,3 +159,12 @@
 ## 2026-12-24 16:23 run (13:23 UTC): pending talks-to-animals Short UPLOADED
 - 2026-12-24: "In This Town, Everyone Can Talk to Animals... Except Me" (animals bow; kings only listen) - YouTube n3GFkyLDzjU, public (made 12-23). No new video, no TTS spent (1 upload a day; today's upload is used; the 20:41 run makes the next one). Removed the uploaded mp4 from videos/.
 - No stats pulled this run (Windsor reads paused: 2 accounts connected, Free plan allows 1). Final 14-day report is due after 2026-12-26.
+
+## 2026-12-24 20:41 run (17:41 UTC): new Short made, upload PENDING
+- Upload tried once, refused (Windsor free plan: 1 upload a day, used by the 16:23 run; resets midnight Pacific = 08:00 UTC 2026-12-25). Not retried. The next run after the reset uploads this file (no new TTS needed), then adds the video id here. Do not remove the file before that.
+- File: except-me-town/videos/everyone-can-fly.mp4 (22.9 s, 1080x1920, checked). TTS: ~340 Fish credits ($0.0064).
+- Topic (now used): everyone can fly, except me (a storm blows the town away; I hold on to the fountain and everyone grabs my legs; somebody has to hold you down).
+- Title: In This Town, Everyone Can Fly... Except Me 🕊️ #shorts
+- Description: In this town, everyone can fly. The baker floats over his oven. The mayor flies to work with his hat on. Even the dragon naps on a cloud. Except me. I walk everywhere, and they wave from the sky. Then a giant storm wind came. The whole town started drifting away. I grabbed the fountain and held on. Everyone grabbed my legs, and the town stayed put. So in this town, everyone can fly, except me. Somebody has to hold you down. #shorts #roblox #story #exceptme #fly #animation
+- Tags: roblox, roblox story, except me, in this town, flying, animation, shorts. category_id 20, made_for_kids false, public.
+- Engine note: name `fly` is taken in engine.js; use another helper name. Removed the uploaded talks-to-animals mp4. No stats pulled (Windsor reads paused: 2 accounts connected, Free plan allows 1). Final 14-day report is due after 2026-12-26 (the 12-25 and 12-26 runs still go ahead).
