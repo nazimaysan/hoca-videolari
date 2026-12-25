@@ -172,3 +172,12 @@
 ## 2026-12-25 16:23 run (13:23 UTC): pending everyone-can-fly Short UPLOADED
 - 2026-12-25: "In This Town, Everyone Can Fly... Except Me" (somebody has to hold you down) - YouTube TxOZThEqUgg, public (made 12-24). No new video, no TTS spent (1 upload a day; today's upload is used). Removed the uploaded mp4 from videos/.
 - No stats pulled this run (Windsor reads paused: 2 accounts connected, Free plan allows 1). Final 14-day report is due after 2026-12-26 (the 12-26 run still goes ahead).
+
+## 2026-12-25 20:41 run (17:41 UTC): new Short made, upload PENDING
+- Upload tried once, refused (Windsor free plan: 1 upload a day, used by the 16:23 run; resets midnight Pacific = 08:00 UTC 2026-12-26). Not retried. The next run after the reset uploads this file (no new TTS needed), then adds the video id here. Do not remove the file before that.
+- File: except-me-town/videos/everyone-can-sing.mp4 (25.7 s, 1080x1920, checked). TTS: ~$0.0065.
+- Topic (now used): everyone can sing, except me (my singing cracks windows; a giant robot attacks, the pretty songs only make it dance; I sing and it runs away; mine is a weapon).
+- Title: In This Town, Everyone Can Sing... Except Me 🎤 #shorts
+- Description: In this town, everyone can sing. The baker sings opera. The mayor sounds like an angel. Even the dragon hums in tune. Except me. When I sing, the windows crack. Everyone covers their ears. Then a giant robot attacked the town. Their pretty songs only made it dance. So I took a deep breath, and sang. The robot screamed and ran away. So in this town, everyone can sing, except me. Mine is a weapon. #shorts #roblox #story #exceptme #singing #animation
+- Tags: roblox, roblox story, except me, in this town, singing, animation, shorts. category_id 20, made_for_kids false, public.
+- Note: robot rig `bot` needs scale ~0.45; atk mood shots need camera pitch >=0.3 to see the subject. No stats pulled (Windsor reads paused). Final 14-day report is due after 2026-12-26 (the 12-26 runs still go ahead; the 12-26 20:41 run is the last one allowed to make a video).
