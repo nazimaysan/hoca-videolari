@@ -168,3 +168,7 @@
 - Description: In this town, everyone can fly. The baker floats over his oven. The mayor flies to work with his hat on. Even the dragon naps on a cloud. Except me. I walk everywhere, and they wave from the sky. Then a giant storm wind came. The whole town started drifting away. I grabbed the fountain and held on. Everyone grabbed my legs, and the town stayed put. So in this town, everyone can fly, except me. Somebody has to hold you down. #shorts #roblox #story #exceptme #fly #animation
 - Tags: roblox, roblox story, except me, in this town, flying, animation, shorts. category_id 20, made_for_kids false, public.
 - Engine note: name `fly` is taken in engine.js; use another helper name. Removed the uploaded talks-to-animals mp4. No stats pulled (Windsor reads paused: 2 accounts connected, Free plan allows 1). Final 14-day report is due after 2026-12-26 (the 12-25 and 12-26 runs still go ahead).
+
+## 2026-12-25 16:23 run (13:23 UTC): pending everyone-can-fly Short UPLOADED
+- 2026-12-25: "In This Town, Everyone Can Fly... Except Me" (somebody has to hold you down) - YouTube TxOZThEqUgg, public (made 12-24). No new video, no TTS spent (1 upload a day; today's upload is used). Removed the uploaded mp4 from videos/.
+- No stats pulled this run (Windsor reads paused: 2 accounts connected, Free plan allows 1). Final 14-day report is due after 2026-12-26 (the 12-26 run still goes ahead).
