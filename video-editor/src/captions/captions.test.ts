@@ -2,7 +2,7 @@ import { expect, it } from 'vitest';
 import { applyPlan, cleanCaptions, newProject, split } from '../project/ops';
 import type { Project } from '../project/types';
 import { group, pagesOf, retype, spoken } from './captions';
-import { level, pieces, quietEnd, RATE, tidy } from './transcribe-core';
+import { level, packer, pieces, quietEnd, RATE, tidy, unpack, type Window } from './transcribe-core';
 
 const words = ['Merhaba', 'nasılsın?', 'İyi', 'günler'].map((text, i) => ({ text, start: i, end: i + 0.8 }));
 const make = (shots: object[]): Project => ({ ...applyPlan({ ...newProject('x', '9:16'), media: [{ id: 'clip1', name: 'a', kind: 'video', duration: 10, width: 1, height: 1, hasAudio: true, words, lang: 'tr' }] }, { shots }), captions: cleanCaptions({ words: 3 }) });
@@ -24,5 +24,11 @@ it('joins split words and finds the quiet spot', () => {
 it('splits at long silences, ignores clicks and raises quiet speech', () => {
   const a = new Float32Array(20 * RATE); for (let i = 0; i < a.length; i++) { const t = i / RATE; if ((t > 3 && t < 7) || (t > 12 && t < 15)) a[i] = 0.02 * Math.sin(t * 900); } a[9 * RATE] = 0.9;
   const p = pieces(a).map(([x, y]) => [x / RATE, y / RATE]); expect(p.length).toBe(2); expect(p[0][0]).toBeCloseTo(2.7, 0); expect(p[1][1]).toBeCloseTo(15.4, 0); expect(pieces(new Float32Array(RATE))).toEqual([]);
+  const q = new Float32Array(20 * RATE); for (let i = 0; i < q.length; i++) { const t = i / RATE; q[i] = (t > 1 && t < 5 ? 0.002 : t > 14 && t < 19 ? 0.4 : 0) * Math.sin(t * 900); } expect(pieces(q).length).toBe(2);
   expect(Math.max(...level(a.slice(4 * RATE, 5 * RATE)))).toBeGreaterThan(0.5);
+});
+it('packs speech into full windows and puts words back in place', () => {
+  const got: Window[] = [], p = packer('a', (w) => got.push(w), 10); p.add(new Float32Array(4 * RATE), 2); p.add(new Float32Array(3 * RATE), 20); p.add(new Float32Array(5 * RATE), 40); p.flush();
+  expect(got.map((w) => w.parts.length)).toEqual([2, 1]); expect(got[0].len).toBeCloseTo(7.4);
+  const words = unpack([{ text: 'a', start: 1, end: 2 }, { text: 'b', start: 5, end: 5.5 }, { text: 'c', start: 7, end: 9 }], got[0].parts); expect(words.map((w) => +w.start.toFixed(1))).toEqual([3, 20.6, 22.6]); expect(words[2].end).toBeCloseTo(23);
 });

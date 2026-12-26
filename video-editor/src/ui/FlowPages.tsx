@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ArrowLeft, Download, ExternalLink, Film, Image, Music, Plus, Trash2 } from 'lucide-react';
 import { answeredBy } from '../ai/claude';
-import { build, canSave, findMedia, findRefs, makeQuestions, type Find, type Flow, type Stage } from '../ai/flow';
+import { build, canSave, fileOf, findMedia, findRefs, makeQuestions, type Find, type Flow, type Stage } from '../ai/flow';
 import { quickCut } from '../project/ops';
 import type { Session } from './App';
 import { hear } from '../audio/hear';
@@ -37,7 +37,7 @@ export function FlowPages({ s }: { s: Session }) {
     body = flow.questions.map((q) => { const v = flow.answers[q.id] ?? '', set = (x: string) => s.setFlow({ answers: { ...flow.answers, [q.id]: x } }); return <fieldset key={q.id}><legend>{q.question}</legend><div className="choice">{q.options.map((o) => <button key={o} type="button" aria-pressed={v === o} onClick={() => set(v === o ? '' : o)}>{o}</button>)}</div><input aria-label="Your own answer" placeholder="Or write your own" value={q.options.includes(v) ? '' : v} onChange={(e) => set(e.target.value)} /></fieldset>; });
     foot = <button className="button" onClick={() => go('finds')}>{Object.values(flow.answers).some(Boolean) ? 'Continue' : 'Let Claude decide'}</button>;
   } else if (flow.stage === 'finds' && (flow.songs.length || flow.clips.length)) {
-    body = <><p className="lead">Download opens a page with its own download button. Watch opens a video that has none, so you need your own copy of it. Missing a clip is fine: Claude can draw that moment instead.</p><Finds name="Songs" items={flow.songs} /><Finds name="Clips" items={flow.clips} /></>;
+    body = <><p className="lead">Download saves a free file, or opens the page that has its download button. Watch opens a video that has none, so you need your own copy of it. Missing a clip is fine: Claude can draw that moment instead.</p><Finds name="Songs" items={flow.songs} /><Finds name="Clips" items={flow.clips} /></>;
     foot = <><button className="button quiet" onClick={finds}>Search again</button><button className="button" onClick={() => go('files')}>Add my files</button></>;
   } else if (flow.stage === 'files') {
     body = <FilesPage s={s} onBusy={setBusy} />;
@@ -54,7 +54,7 @@ export function FlowPages({ s }: { s: Session }) {
 }
 function Finds({ name, items }: { name: string; items: Find[] }) {
   if (!items.length) return null;
-  return <><h2>{name}</h2><ul className="rows">{items.map((x) => <li key={x.url + x.title}><div><b>{x.title}</b><span>{[x.by, x.source].filter(Boolean).join(', ')}</span><span>{x.why}</span>{x.page && <span>Opens: {x.page}</span>}{x.at && <span>Moment at {x.at}</span>}{!x.checked && <span>Link not checked</span>}<em className={x.free ? 'free' : ''}>{x.free ? 'Free' : 'Copyrighted'}</em></div><a className="button quiet" href={x.url} target="_blank" rel="noreferrer" aria-label={`${canSave(x.url) ? 'Download' : 'Watch'} ${x.title}`}>{canSave(x.url) ? <><Download />Download</> : <><ExternalLink />Watch</>}</a></li>)}</ul></>;
+  return <><h2>{name}</h2><ul className="rows">{items.map((x) => <li key={x.url + x.title}><div><b>{x.title}</b><span>{[x.by, x.source].filter(Boolean).join(', ')}</span><span>{x.why}</span>{x.page && <span>Opens: {x.page}</span>}{x.at && <span>Moment at {x.at}</span>}{!x.checked && <span>Link not checked</span>}<em className={x.free ? 'free' : ''}>{x.free ? 'Free' : 'Copyrighted'}</em></div><a className="button quiet" href={fileOf(x) ?? x.url} target="_blank" rel="noreferrer" aria-label={`${canSave(x.url) ? 'Download' : 'Watch'} ${x.title}`}>{canSave(x.url) ? <><Download />Download</> : <><ExternalLink />Watch</>}</a></li>)}</ul></>;
 }
 function FilesPage({ s, onBusy }: { s: Session; onBusy: (t: string) => void }) {
   const [reading, setReading] = useState(false), [errors, setErrors] = useState<string[]>([]), media = s.doc.project.media;
