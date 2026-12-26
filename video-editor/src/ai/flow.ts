@@ -1,0 +1,128 @@
+import { applyPlan, duration, list, shotStarts, uid } from '../project/ops';
+import { contactSheets } from '../project/media';
+import { ANIMS, FONTS, SFX, TRANSITIONS, type MotionLayer, type Project } from '../project/types';
+import { broken, keyOf } from '../motion/client';
+import { stills } from '../render/stills';
+import { ask, askJson, AskError, images, type ModelId } from './claude';
+
+export interface Ref { title: string; url: string; why: string }
+export interface Style { summary: string; pace: string; transitions: string; text: string; colour: string; sound: string }
+export interface Question { id: string; question: string; options: string[] }
+export interface Find { title: string; by: string; url: string; source: string; free: boolean; why: string }
+export type Stage = 'refs' | 'questions' | 'finds' | 'files' | 'build' | 'edit';
+export interface Flow { stage: Stage; model: ModelId; kind: string; refs: Ref[]; style: Style | null; questions: Question[]; answers: Record<string, string>; songs: Find[]; clips: Find[]; chat: { who: 'you' | 'claude'; text: string }[] }
+type Files = (id: string) => Blob | undefined;
+type Run = { signal: AbortSignal; note?: (s: string) => void };
+
+const str = (v: unknown, n = 400) => (typeof v === 'string' ? v.trim().slice(0, n) : '');
+const link = (v: unknown) => { try { const u = new URL(str(v, 2000)); return /^https?:$/.test(u.protocol) ? u.href : ''; } catch { return ''; } };
+const LANG = 'Write every sentence the person will read in the language of their request.';
+const about = (p: Project, f: Flow) => `The request: """${p.prompt}"""\nKind of video: ${f.kind || 'not said'}\nFormat: ${p.width} x ${p.height}, ${p.fps} fps`;
+const decided = (f: Flow) => [f.style ? `Approved style, taken from references:\n${JSON.stringify(f.style)}` : '', Object.keys(f.answers).length ? `The person's answers:\n${f.questions.map((q) => `- ${q.question} ${f.answers[q.id] || 'You decide'}`).join('\n')}` : ''].filter(Boolean).join('\n\n');
+
+export async function findRefs(p: Project, f: Flow, r: Run, avoid: Ref[] = []) {
+  const j = await askJson(`You are a video editor researching a job before starting it.\n${about(p, f)}\n\nSearch the web for 3 to 5 edits or videos close to this request, and for what editors say makes that kind of edit work: cut rhythm, speed ramps, transitions, text, colour, sound design. Prefer specific videos, breakdowns and tutorials over general articles.${avoid.length ? ` The person rejected these, so find different ones: ${avoid.map((x) => x.url).join(', ')}` : ''}\nYou read pages about these videos and cannot watch them. Describe only what the pages support, and never invent a link.\n${LANG}\n\nReply with only this JSON:\n{"references":[{"title":"","url":"","why":"one sentence on what to take from it"}],"style":{"summary":"two sentences","pace":"average shot length and where it changes","transitions":"","text":"","colour":"","sound":""}}`, { model: f.model, webSearch: true, signal: r.signal });
+  const refs = list(j.references).map((x) => ({ title: str(x.title, 140), url: link(x.url), why: str(x.why) })).filter((x) => x.title && x.url).slice(0, 5), s = (j.style ?? {}) as Record<string, unknown>;
+  if (!refs.length) throw new AskError('invalid_json', 'No references came back. Search again, or describe the edit in more detail');
+  return { refs, style: { summary: str(s.summary), pace: str(s.pace), transitions: str(s.transitions), text: str(s.text), colour: str(s.colour), sound: str(s.sound) } };
+}
+export async function makeQuestions(p: Project, f: Flow, r: Run) {
+  const j = await askJson(`You are a video editor about to start a job.\n${about(p, f)}\n${decided(f)}\n\nAsk the 3 to 5 questions whose answers would change the edit most, such as length, mood, the song, names and text on screen, or which moment matters. Do not ask what the request already says. Give each 2 to 4 short options. Put your recommendation first.\n${LANG}\n\nReply with only this JSON:\n{"questions":[{"question":"","options":["",""]}]}`, { model: f.model, signal: r.signal, effort: 'low' });
+  const q = list(j.questions).map((x, i) => ({ id: `q${i}`, question: str(x.question, 200), options: (Array.isArray(x.options) ? x.options : []).map((o) => str(o, 80)).filter(Boolean).slice(0, 4) })).filter((x) => x.question).slice(0, 5);
+  if (!q.length) throw new AskError('invalid_json', 'No questions came back. Try again'); return q;
+}
+export async function findMedia(p: Project, f: Flow, r: Run) {
+  const j = await askJson(`You are a video editor gathering material.\n${about(p, f)}\n${decided(f)}\n\nSearch the web for songs and clips for this edit. Find 3 to 5 songs that fit the rhythm and mood, and 5 to 8 clips of the exact moments the edit needs. Include both free to use material (Pexels, Pixabay, Mixkit, the YouTube Audio Library, Freesound) and well known copyrighted material when it is the natural choice. Link to the page where the item can be watched, heard or downloaded, and never invent a link. If the video needs no clips because everything is drawn as motion graphics, return an empty clips list. Mark free as true only when the page says it may be reused.\n${LANG}\n\nReply with only this JSON:\n{"songs":[{"title":"","by":"","url":"","source":"site name","free":true,"why":"one short sentence"}],"clips":[same shape]}`, { model: f.model, webSearch: true, signal: r.signal });
+  const read = (v: unknown) => list(v).map((x) => ({ title: str(x.title, 140), by: str(x.by, 80), url: link(x.url), source: str(x.source, 40), free: x.free === true, why: str(x.why, 200) })).filter((x) => x.title && x.url).slice(0, 8);
+  const songs = read(j.songs), clips = read(j.clips);
+  if (!songs.length && !clips.length) throw new AskError('invalid_json', 'Nothing came back. Search again, or skip and use your own files'); return { songs, clips };
+}
+
+const SCHEMA = `The timeline is JSON. Times are seconds.
+shots: the picture, played back to back in order. Total length of the video is the sum of their dur.
+  {"mediaId":"clip1" or null for a plain background,"bg":"#rrggbb","in":start time in the clip,"dur":length on the timeline,"speed":0.2-4,"zoomFrom":1-3,"zoomTo":1-3,"focusX":0-1,"focusY":0-1 (the point to keep in frame when the clip is cropped),"shake":0-1,"transition":one of ${TRANSITIONS.join('|')} (how this shot arrives),"volume":0-2 (sound of the clip itself)}
+  A shot uses dur x speed seconds of its clip, so in + dur x speed must stay within the clip.
+layers: drawn over the picture, later ones on top.
+  {"kind":"text","start":0,"dur":2,"text":"","font":one of ${FONTS.join('|')},"size":fraction of the short side, 0.06-0.2,"color":"#rrggbb","outline":"#rrggbb" or null,"x":0-1,"y":0-1,"anim":one of ${ANIMS.join('|')}}
+  {"kind":"motion","start":0,"dur":3,"name":"","template":"phone|title|score|player|counter","params":{}}
+  {"kind":"motion","start":0,"dur":3,"name":"","brief":"what to draw, how it moves and when, exact words and colours, and whether the background is filled or see-through"}
+  Templates, all params are strings: phone {title, app, lines "a|b|c" (rows shown inside the app), accent, color, bg "#rrggbb" or "" for see-through, ink (title colour), time} a 3D phone that spins in, wakes and opens an app, needs 3.5 s or more. title {text, font, color, bg}. score {home, away, homeScore, awayScore, note, accent, pos "top|bottom"}. player {name, detail, number, accent}. counter {from, to, prefix, suffix, label, color, bg}.
+  Use a template when it is what the moment needs. Otherwise write a brief, and it will be drawn in code, 2D or 3D.
+sounds: {"mediaId":"song1","start":0,"in":0,"dur":20,"volume":0.9,"role":"music|voice"} or {"sfx":one of ${SFX.join('|')},"start":1.5,"volume":0.2-0.8}
+grade: {"contrast":1,"saturation":1,"brightness":1}`;
+const TASTE = `How to make it good:
+- Open on the strongest moment. The first second decides whether people stay.
+- With a song, put cuts on its beats. Use the beat times given, choose "in" of the song so its drop lands on the key moment, and remember that beat times are in song time, so timeline time = beat - in + start.
+- Vary the rhythm: hold a shot before a drop, then cut fast after it. Use speed changes for a reason.
+- Most cuts are plain. Use a transition or shake only where the music or action hits.
+- Sound design sells the edit: a whoosh into a move, a boom or impact on the drop, a riser before it. Two or three per ten seconds at most, never over speech.
+- Few words on screen, large, inside the middle 80% of the frame. One or two fonts. Solid colours, no gradients.
+- Never show the same stretch of a clip twice unless it is a deliberate replay.`;
+const inventory = (p: Project) => p.media.map((m) => {
+  if (m.kind !== 'audio') return `- ${m.id} (${m.kind}) "${m.name}" ${m.width}x${m.height}${m.kind === 'video' ? `, ${m.duration.toFixed(2)} s, sound: ${m.hasAudio ? 'yes' : 'no'}, most movement at ${m.moments?.join(', ') || 'unknown'} s` : ''}`;
+  return `- ${m.id} (audio) "${m.name}" ${m.duration.toFixed(2)} s, ${m.bpm || 'unknown'} bpm, drops at ${m.drops?.join(', ') || 'none found'} s, beats: ${(m.beats ?? []).slice(0, 320).map((b) => b.toFixed(2)).join(' ') || 'none found'}`;
+}).join('\n') || '- No files. Build everything from backgrounds, text and motion graphics.';
+
+const KIT = `Write JavaScript that is the body of function(kit, THREE). It must return {setup(){}, draw(ctx, t){}}; setup is optional. draw is called for any t from 0 to kit.dur, in any order, so everything must be computed from t alone. No timers, no Math.random, no DOM, no network, no images.
+ctx is a 2D canvas context, already scaled, kit.w x kit.h, cleared before each call. Leave it see-through where the video should show.
+kit.w, kit.h, kit.dur; kit.u = size unit, multiply pixel sizes meant for a 1080 wide frame by it.
+kit.prog(t, a, b, ease) goes 0 to 1 between times a and b. Eases: kit.ease.out, in, inOut, back, spring, linear. kit.lerp(a, b, x), kit.clamp(x, min, max), kit.rand(seed) gives a fixed 0-1.
+kit.font(name, px, weight) returns a font string. kit.fit(ctx, text, maxWidth, px, name) sets the largest font up to px that fits and returns its size. Fonts: ${FONTS.join(', ')}.
+3D: const {scene, camera} = kit.stage() gives a lit scene, camera at z 12 with a 32 degree view. Build meshes in setup, move them in draw, then call kit.render3D(ctx).
+const ph = kit.phone((x, w, h, t) => {...paint the screen on a 540 x 1130 2D canvas...}, "#2a2b2e") makes a detailed 3D phone 6 units tall in the scene. Move ph.group, and call ph.update(t) before kit.render3D(ctx).
+Aim for the finish of a studio title sequence: strong hierarchy, overlapping timing with eased starts and settles, an exit in the last 0.3 s, solid colours, no gradients, no glow, no purple. Keep it fast: under 300 shapes a frame.`;
+function readCode(text: string) { const f = [...text.matchAll(/```(?:js|javascript)?\s*([\s\S]*?)```/g)].map((m) => m[1]).sort((a, b) => b.length - a.length)[0]; return (f ?? text).trim(); }
+
+/** Writes one motion graphic, runs it, shows Claude the frames and lets it correct itself once. */
+async function drawGraphic(p: Project, l: MotionLayer, brief: string, f: Flow, r: Run): Promise<MotionLayer> {
+  const job = `${KIT}\n\nDraw this graphic for a ${p.width} x ${p.height} video. kit.dur is ${l.dur}.\nBrief: ${brief}\nThe video: ${p.prompt}\n`;
+  let next: MotionLayer = { ...l, template: null, code: readCode(await ask(`${job}\nReply with only the code in one code block.`, { model: f.model, signal: r.signal })) };
+  const solo = (x: MotionLayer): Project => ({ ...p, shots: [{ id: 's', mediaId: null, bg: '#7d8286', in: 0, dur: x.dur, speed: 1, zoomFrom: 1, zoomTo: 1, focusX: 0.5, focusY: 0.5, shake: 0, transition: 'cut', volume: 0 }], layers: [{ ...x, start: 0 }], sounds: [] });
+  const see = (x: MotionLayer) => stills(solo(x), [0.06, 0.2, 0.4, 0.6, 0.8, 0.96].map((k) => k * x.dur), () => undefined);
+  const first = await see(next), max = await images();
+  if (first.errors.length || max) {
+    const reply = await ask(`${job}\nYour code:\n\`\`\`js\n${next.code}\n\`\`\`\n${first.errors.length ? `It failed: ${first.errors.join('; ')}\nFix it.` : 'The image shows its frames, labelled with their time, on a grey stand-in for the video. Check for text cut off or overlapping, empty frames, weak composition and motion that does not match the brief. If it is good, reply with only OK.'}\nTo change it, reply with only the full corrected code in one code block.`, { model: f.model, signal: r.signal, images: first.errors.length ? [] : [first.sheet] });
+    if (/draw/.test(reply)) { const fixed = { ...next, code: readCode(reply) }, again = await see(fixed); if (!again.errors.length || first.errors.length) next = fixed; }
+  }
+  return next;
+}
+/** Applies a plan, then draws any graphics it asked for in words. */
+async function realise(p: Project, plan: Record<string, unknown>, f: Flow, r: Run) {
+  const briefs = new Map<string, string>();
+  if (Array.isArray(plan.layers)) plan.layers = list(plan.layers).map((l) => { const id = typeof l.id === 'string' && l.id ? l.id : uid(), brief = str(l.brief, 2000); if (l.kind === 'motion' && brief) briefs.set(id, brief); return { ...l, id }; });
+  let next = applyPlan(p, plan); const failed: string[] = []; let n = 0;
+  const jobs = next.layers.filter((l): l is MotionLayer => l.kind === 'motion' && briefs.has(l.id));
+  const work = async () => { for (let l = jobs.shift(); l; l = jobs.shift()) { const id = l.id; r.note?.(`Drawing ${l.name}`); try { const done = await drawGraphic(next, l, briefs.get(id)!, f, r); next = { ...next, layers: next.layers.map((x) => (x.id === id ? { ...done, start: x.start, dur: x.dur } : x)) }; } catch (e) { if (r.signal.aborted || (e instanceof AskError && ['rate_limited', 'not_granted'].includes(e.code))) throw e; failed.push(l.name); } n++; } };
+  await Promise.all([work(), work()]);
+  // Drop graphics that have nothing to draw rather than leave dead items on the timeline.
+  next = { ...next, layers: next.layers.filter((l) => l.kind !== 'motion' || l.template || (l.code && !broken.has(keyOf(l, next.width, next.height)))) };
+  return { project: next, failed, drawn: n };
+}
+const compact = (p: Project) => JSON.stringify({ shots: p.shots, layers: p.layers.map((l) => (l.kind === 'motion' ? { ...l, code: undefined, drawnInCode: !!l.code } : l)), sounds: p.sounds, grade: p.grade }, (_, v) => (typeof v === 'number' ? +v.toFixed(3) : v));
+
+export async function build(p: Project, f: Flow, files: Files, r: Run) {
+  r.note?.('Looking at your clips');
+  const max = await images(), sheets = await contactSheets(p.media, files, max);
+  r.note?.('Planning the cut');
+  const plan = await askJson(`You are an excellent video editor. Make the finished edit as a timeline.\n${about(p, f)}\n${decided(f)}\n\nFiles:\n${inventory(p)}\n${sheets.length ? 'The images show six frames of each clip, labelled with the clip id and time.\n' : ''}\n${SCHEMA}\n\n${TASTE}\n\nReply with only JSON: {"name":"short title","shots":[],"layers":[],"sounds":[],"grade":{},"note":"two sentences telling the person what you made"}\n${LANG}`, { model: f.model, signal: r.signal, images: sheets, effort: 'high' });
+  let { project, failed } = await realise(p, plan, f, r), note = str(plan.note, 600);
+  if (!duration(project)) throw new AskError('invalid_json', 'Claude sent an empty timeline. Try again');
+  if (max) {
+    r.note?.('Checking the result');
+    const total = duration(project), starts = shotStarts(project.shots), marks = [...new Set([...starts.map((s, i) => s + project.shots[i].dur * 0.5), ...project.layers.map((l) => l.start + l.dur * 0.5)])].filter((t) => t < total).sort((a, b) => a - b), pick = marks.length > 18 ? Array.from({ length: 18 }, (_, i) => marks[Math.floor((i * marks.length) / 18)]) : marks;
+    try {
+      const { sheet } = await stills(project, pick, files);
+      const fix = await askJson(`You are checking your own edit before the person sees it.\n${about(p, f)}\n${decided(f)}\n\nFiles:\n${inventory(p)}\n\n${SCHEMA}\n\nThe timeline now:\n${compact(project)}\n\nThe image shows finished frames with their times. Look for subjects cropped out (change focusX, focusY or zoom), text that is unreadable, covered or clashing, empty or black frames, and repeated moments. Fix only real problems.\n\nReply with only JSON. {"ok":true} if it is good. Otherwise return the full corrected list for each part that changes, keeping the id of everything you keep: {"shots":[],"layers":[]}`, { model: f.model, signal: r.signal, images: [sheet] });
+      if (fix.ok !== true) { const again = await realise(project, fix, f, r); if (duration(again.project) > total * 0.5) project = again.project; }
+    } catch (e) { if (r.signal.aborted) throw e; /* The first cut is still good to use. */ }
+  }
+  if (failed.length) note += `\nCould not draw: ${failed.join(', ')}.`;
+  return { project, note };
+}
+export async function change(p: Project, f: Flow, request: string, at: number, files: Files, r: Run) {
+  r.note?.('Reading the timeline'); const max = await images(), sheets = max && p.media.some((m) => m.kind !== 'audio') ? await contactSheets(p.media, files, Math.min(2, max)) : [];
+  r.note?.('Working on it');
+  const j = await askJson(`You are a video editor changing an edit the person already has.\n${about(p, f)}\n${decided(f)}\n\nFiles:\n${inventory(p)}\n\n${SCHEMA}\n\nThe timeline now:\n${compact(p)}\n\nEarlier messages:\n${f.chat.slice(-6).map((c) => `${c.who}: ${c.text}`).join('\n') || 'none'}\n\nThe playhead is at ${at.toFixed(2)} s. The person asks: """${request}"""\n\n${TASTE}\n\nChange only what they asked for. Return the full list for each part that changes, keep the id of everything you keep, and leave out parts that stay the same. To redraw a graphic that is drawn in code, keep its id and add a "brief".\n\nReply with only JSON: {"reply":"one or two sentences on what you changed, or a question if you cannot tell what they want","shots":[],"layers":[],"sounds":[],"grade":{}}\n${LANG}`, { model: f.model, signal: r.signal, images: sheets });
+  const { project, failed } = await realise(p, j, f, r);
+  return { project: p.shots.length && !project.shots.length ? p : project, reply: (str(j.reply, 800) || 'Done') + (failed.length ? `\nCould not draw: ${failed.join(', ')}.` : '') };
+}
