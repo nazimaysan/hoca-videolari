@@ -1,3 +1,4 @@
+import { md5 } from './md5';
 import { applyPlan, duration, list, shotStarts, uid } from '../project/ops';
 import { contactSheets } from '../project/media';
 import { ANIMS, FONTS, SFX, TRANSITIONS, type MotionLayer, type Project } from '../project/types';
@@ -40,7 +41,9 @@ export function fileOf(x: Pick<Find, 'url' | 'free' | 'checked'>): string | null
   try {
     const u = new URL(x.url), h = u.hostname.replace(/^(www|m)\./, ''); let m: RegExpMatchArray | null;
     if (h === 'pexels.com' && (m = u.pathname.match(/\/video\/(?:[^/]*-)?(\d+)\/?$/))) return `https://www.pexels.com/download/video/${m[1]}/`;
-    if ((h === 'commons.wikimedia.org' || h === 'commons.m.wikimedia.org') && (m = u.pathname.match(/^\/wiki\/File:(.+)$/))) return `https://commons.wikimedia.org/wiki/Special:Redirect/file/${m[1]}`;
+    if ((h === 'commons.wikimedia.org' || h === 'commons.m.wikimedia.org') && (m = u.pathname.match(/^\/wiki\/File:(.+)$/))) {
+      const n = decodeURIComponent(m[1]).replace(/ /g, '_'), name = n[0].toUpperCase() + n.slice(1), k = md5(name); return `https://upload.wikimedia.org/wikipedia/commons/${k[0]}/${k.slice(0, 2)}/${encodeURIComponent(name)}?download`;
+    }
     if (h === 'archive.org' && (m = u.pathname.match(/^\/details\/([^/]+)/))) return `https://archive.org/download/${m[1]}`;
   } catch { /* Not a web address. */ }
   return null;
