@@ -184,3 +184,10 @@
 
 ## 2026-12-26 16:23 run (13:23 UTC): pending everyone-can-sing Short UPLOADED
 - 2026-12-26: "In This Town, Everyone Can Sing... Except Me" (my singing is a weapon) - YouTube md5iPJ2CUxo, public (made 12-25). No new video, no TTS spent (1 upload a day; today's upload is used; the 20:41 run is the last one and writes the final report). Removed the uploaded mp4 from videos/.
+
+## FINAL 14-DAY REPORT (written 2026-12-26)
+- Output: 15 "In This Town, ... Except Me" Shorts uploaded 12-12 to 12-26 (superpower, level, shadow, forgets-yesterday, afraid-of-dark, party, sleeps-at-night, lucky, reads-minds, tells-truth, freezes-at-nine, gift, talks-to-animals, fly, sing). Cost: only Fish TTS, about $0.006 per video.
+- Last real numbers (12-21, last 30d): Forgets-yesterday 5940 views/+4 subs (best by far, mystery/twist-memory), Superpower 2122/+3, Afraid-of-dark 1636/+0, Shadow 1458/+1, Level 1376/+4 (number gag, weakest views), Invited 1323/+1, Sleeps-at-night 1206/+2. Older videos: Pet Dragon 2434/+5, Dog tricks 1797/+1, Snowman 1490/+3, Gaming PC 1439/+3, Team Gobert 1425/+4. Everything after 12-21 is unmeasured.
+- Stats blocked since 12-21: Windsor Free plan allows 1 connected account but 2 are connected (instagram, youtube), so reads are paused (re-confirmed 12-26). Owner: disconnect Instagram in Windsor or upgrade, then pull views/subs.
+- Takeaway: mystery/twist stories with a dark reveal beat gag-style ones; only one upload a day is possible on the Windsor Free plan, so 2 runs a day only produced 1 upload.
+- No more scheduled videos after this report.
