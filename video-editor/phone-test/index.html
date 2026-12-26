@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="tr"><head><meta charset="utf-8"><title>Telefon testi</title>
+<meta name="claude:search" content="Telefonun video düzenleme gücünü ölçen test sayfası. Video kaydetme hızını, arka plan işlemlerini ve Claude bağlantısını dener, sonuçları kopyalanacak bir rapor olarak gösterir. Beyaz ve siyah, sade görünüm.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{color-scheme:light;--ink:#111;--mute:#616161;--line:#e2e2e2;--soft:#f5f5f5}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:#fff;color:var(--ink);font:16px/1.5 system-ui,Roboto,sans-serif}
+main{max-width:560px;margin:auto;padding:28px 20px 48px}
+h1{font-size:32px;line-height:1.1;font-weight:600;margin:0 0 8px}
+p{margin:0 0 20px;color:var(--mute)}
+button{width:100%;min-height:52px;border:1px solid #111;border-radius:10px;background:#111;color:#fff;font:500 16px/1 inherit;font-family:inherit;margin-bottom:12px;transition:transform .12s ease-out}
+button:active{transform:scale(.98)}button.alt{background:#fff;color:#111}
+button:disabled{background:var(--soft);color:#757575;border-color:var(--line)}
+button:focus-visible{outline:3px solid #111;outline-offset:3px}
+ol{list-style:none;margin:16px 0 24px;padding:0;border-top:1px solid var(--line)}
+li{display:grid;grid-template-columns:1fr auto;gap:2px 16px;padding:12px 0;border-bottom:1px solid var(--line)}
+li b{font-weight:500}li span{font-variant-numeric:tabular-nums;font-weight:500}li small{grid-column:1/-1;color:var(--mute);font-size:14px;overflow-wrap:anywhere}
+.no span{color:#b3261e}video{width:100%;max-height:60vh;background:#111;border-radius:10px;margin-bottom:12px}
+textarea{width:100%;height:150px;border:1px solid var(--line);border-radius:10px;padding:12px;font:14px/1.45 ui-monospace,monospace;color:var(--ink);background:#fff;margin-bottom:12px}
+[hidden]{display:none!important}
+</style></head><body><main>
+<h1>Telefon testi</h1>
+<p>İki düğmeye sırayla bas. Test bitene kadar bu ekranda kal. Sonra raporu kopyalayıp bana gönder.</p>
+<button id="run">1. Video testini başlat</button>
+<button id="ask">2. Claude testini başlat</button>
+<ol id="list" aria-live="polite"></ol>
+<div id="result" hidden><video id="vid" controls playsinline></video><button id="save" class="alt">Test videosunu kaydet</button></div>
+<div id="rep" hidden><textarea id="text" readonly aria-label="Rapor"></textarea><button id="copy">Raporu kopyala</button></div>
+</main>
+<script type="module">
+const $=i=>document.getElementById(i),rows=new Map();let blob;
+function row(name,value,note='',ok=true){
+  let li=rows.get(name)?.li;
+  if(!li){li=document.createElement('li');li.append(...['b','span','small'].map(t=>document.createElement(t)));$('list').append(li)}
+  li.children[0].textContent=name;li.children[1].textContent=value;li.children[2].textContent=note;li.className=ok?'':'no';
+  rows.set(name,{li,value,note});
+  $('text').value=[...rows].map(([n,r])=>`${n}: ${r.value}${r.note?' ('+r.note+')':''}`).join('\n');$('rep').hidden=false;
+}
+const msg=e=>String(e?.code?`${e.code}: ${e.message}`:e?.message??e).slice(0,220);
+async function step(name,fn){row(name,'Deneniyor');try{const r=await fn();row(name,r[0],r[1],r[2]??true)}catch(e){row(name,'Olmadı',msg(e),false)}}
+const limit=(p,ms)=>Promise.race([p,new Promise((_,r)=>setTimeout(()=>r(Error('Süre doldu')),ms))]);
+
+function worker(){return new Promise((res,rej)=>{
+  const src=`onmessage=()=>{try{const c=new OffscreenCanvas(720,1280),x=c.getContext('2d');let dyn=true;try{new Function('return 1')()}catch{dyn=false}
+  const gl=!!new OffscreenCanvas(8,8).getContext('webgl2');const t=performance.now();for(let i=0;i<60;i++){x.fillStyle='#111';x.fillRect(0,0,720,1280);x.fillStyle='#fff';x.font='600 90px sans-serif';for(let k=0;k<12;k++)x.fillText('GOAL '+i,40,100+k*95);x.getImageData(0,0,1,1)}
+  postMessage({ms:(performance.now()-t)/60,dyn,gl})}catch(e){postMessage({err:e.message})}}`;
+  const w=new Worker(URL.createObjectURL(new Blob([src],{type:'text/javascript'})));
+  w.onmessage=e=>{w.terminate();e.data.err?rej(Error(e.data.err)):res(e.data)};w.onerror=e=>{w.terminate();rej(Error(e.message||'Worker açılmadı'))};w.postMessage(0)})}
+
+function tone(sec,rate=48000){const b=new AudioBuffer({length:sec*rate,numberOfChannels:2,sampleRate:rate});for(let c=0;c<2;c++){const d=b.getChannelData(c);for(let i=0;i<d.length;i++){const t=i/rate,p=t%.5;d[i]=.4*Math.sin(2*Math.PI*(60+90*Math.exp(-p*30))*p)*Math.exp(-p*9)}}return b}
+function paint(x,w,h,t){x.fillStyle='#e9e9e9';x.fillRect(0,0,w,h);x.fillStyle='#111';const s=w*.5,y=h*.5+Math.sin(t*3)*h*.08;x.beginPath();x.roundRect(w/2-s/2,y-s,s,s*2,s*.14);x.fill();x.fillStyle='#fff';x.font=`600 ${w*.13}px sans-serif`;x.textAlign='center';x.fillText(t.toFixed(1),w/2,y)}
+
+let M;const lib=async()=>M??=await import('./mediabunny.js');
+async function make(w,h,sec,input){
+  const m=await lib(),c=new OffscreenCanvas(w,h),x=c.getContext('2d');
+  const out=new m.Output({format:new m.Mp4OutputFormat(),target:new m.BufferTarget()});
+  const bitrate=w>=1080?10e6:6e6,v=new m.CanvasSource(c,{codec:'avc',bitrate});out.addVideoTrack(v,{frameRate:30});
+  const ac=await m.getFirstEncodableAudioCodec(['aac','opus'],{numberOfChannels:2,sampleRate:48000,bitrate:192000});
+  let a;if(ac){a=new m.AudioBufferSource({codec:ac,bitrate:192000});out.addAudioTrack(a)}
+  await out.start();if(a){await a.add(tone(sec));a.close()}
+  const t0=performance.now();let n=0;
+  if(input){const i=new m.Input({formats:m.ALL_FORMATS,source:new m.BlobSource(input)}),sink=new m.VideoSampleSink(await i.getPrimaryVideoTrack());
+    for await(const s of sink.samples()){s.draw(x,0,0,w,h);s.close();x.lineWidth=w*.02;x.strokeStyle='#111';x.fillStyle='#fff';x.font=`700 ${w*.1}px sans-serif`;x.textAlign='center';x.strokeText('Altyazı şğıİöü',w/2,h*.82);x.fillText('Altyazı şğıİöü',w/2,h*.82);await v.add(n/30,1/30);n++}
+  }else for(;n<sec*30;n++){paint(x,w,h,n/30);await v.add(n/30,1/30)}
+  v.close();await out.finalize();const s=(performance.now()-t0)/1000;
+  return{blob:new Blob([out.target.buffer],{type:'video/mp4'}),fps:n/s,s,ac,n};
+}
+const fps=r=>[`${r.fps.toFixed(0)} kare/sn`,`${r.n} kare ${r.s.toFixed(1)} saniyede, ses: ${r.ac||'yok'}, ${(r.blob.size/1e6).toFixed(1)} MB`,r.n>0];
+
+$('run').onclick=async()=>{const b=$('run');b.disabled=true;b.textContent='Test sürüyor';
+  await step('Cihaz',async()=>{const v=await navigator.userAgentData?.getHighEntropyValues(['model','platformVersion','fullVersionList']).catch(()=>null);return[`${navigator.hardwareConcurrency} çekirdek`,`${v?.model||''} Android ${v?.platformVersion||'?'}, bellek ${navigator.deviceMemory??'?'} GB, ${v?.fullVersionList?.map(x=>x.brand+' '+x.version).join(', ')||navigator.userAgent}`]});
+  await step('Tarayıcı özellikleri',async()=>{const f={VideoEncoder:'VideoEncoder'in self,VideoDecoder:'VideoDecoder'in self,AudioEncoder:'AudioEncoder'in self,WebGPU:!!(await navigator.gpu?.requestAdapter().catch(()=>null)),wasmThreads:self.crossOriginIsolated,secure:isSecureContext};return[f.VideoEncoder&&f.VideoDecoder?'Uygun':'Eksik',Object.entries(f).map(([k,v])=>k+' '+(v?'var':'yok')).join(', '),f.VideoEncoder&&f.VideoDecoder]});
+  await step('Arka planda çizim',async()=>{const r=await limit(worker(),30000);return[`${r.ms.toFixed(1)} ms/kare`,`dinamik kod ${r.dyn?'var':'yok'}, WebGL2 ${r.gl?'var':'yok'}`]});
+  let small;
+  await step('Video kaydı 720p',async()=>{const r=await limit(make(720,1280,5),180000);small=r.blob;return fps(r)});
+  await step('Video kaydı 1080p',async()=>{const r=await limit(make(1080,1920,5),240000);blob=r.blob;return fps(r)});
+  await step('Klip açma + altyazı 1080p',async()=>{if(!blob)throw Error('1080p kaydı olmadığı için atlandı');const r=await limit(make(1080,1920,5,blob),240000);blob=r.blob;return fps(r)});
+  await step('Telefonda saklama',()=>limit(new Promise((res,rej)=>{const q=indexedDB.open('phone-test',1);q.onupgradeneeded=()=>q.result.createObjectStore('f');q.onerror=()=>rej(q.error);q.onsuccess=()=>{const d=q.result,t=d.transaction('f','readwrite');t.objectStore('f').put(blob||new Blob(['x']),'v');t.oncomplete=async()=>{d.close();indexedDB.deleteDatabase('phone-test');const e=await navigator.storage?.estimate?.().catch(()=>null);res(['Çalışıyor',e?`kullanılabilir alan ${(e.quota/1e9).toFixed(1)} GB`:''])};t.onerror=()=>rej(t.error)}}),20000));
+  blob??=small;if(blob){$('vid').src=URL.createObjectURL(blob);$('result').hidden=false}
+  b.textContent='Video testi bitti';};
+
+$('ask').onclick=async()=>{const b=$('ask');b.disabled=true;b.textContent='Claude yanıtlıyor';
+  const s=await self.claude?.use('sample');
+  if(!s)row('Claude','Olmadı','Bu görünümde Claude kullanılamıyor',false);
+  else{
+    await step('Claude sınırları',async()=>{const l=await s.limits();return['Okundu',`web araması ${l.webSearch?'var':'yok'}, görsel ${l.images?'var, en çok '+l.images.maxCount:'yok'}`]});
+    for(const[id,n]of[['claude-opus-5-6','Opus 5.6'],['claude-sonnet-5-6','Sonnet 5.6']])await step(n,async()=>{const t=performance.now(),r=await s('Reply with only the word OK.',{model:id,modelTier:id.includes('opus')?'complex':'default',effort:'low',cache:false});return[r.modelApplied===id?'Çalışıyor':'Başka model',`${((performance.now()-t)/1000).toFixed(1)} sn, ${r.modelApplied||r.modelTierApplied}`,r.modelApplied===id]});
+    await step('Web araması',async()=>{const t=performance.now(),r=await s('Search the web for football edit velocity editing tutorials. Name two, one line each.',{webSearch:true,cache:false});return[`${r.sources?.length??0} kaynak`,`${((performance.now()-t)/1000).toFixed(0)} sn, ${r.sources?.[0]?.url||''}`,!!r.sources?.length]});
+  }b.textContent='Claude testi bitti';};
+
+$('save').onclick=()=>step('Dosya kaydetme',async()=>{const d=await self.claude?.use('downloads');if(!d)throw Error('Bu görünümde kaydetme yok');await d.save({filename:'telefon-testi.mp4',data:blob});return['Kaydedildi','']});
+$('copy').onclick=async()=>{try{await navigator.clipboard.writeText($('text').value);$('copy').textContent='Kopyalandı'}catch{$('text').focus();$('text').select();$('copy').textContent='Metin seçildi, basılı tutup kopyala'}};
+</script></body></html>
