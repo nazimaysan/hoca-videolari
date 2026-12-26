@@ -8,7 +8,7 @@ import { ask, askJson, AskError, images, type ModelId } from './claude';
 export interface Ref { title: string; url: string; why: string }
 export interface Style { summary: string; pace: string; transitions: string; text: string; colour: string; sound: string }
 export interface Question { id: string; question: string; options: string[] }
-export interface Find { title: string; by: string; url: string; source: string; free: boolean; why: string }
+export interface Find { title: string; by: string; url: string; source: string; free: boolean; why: string; page?: string; at?: string; checked?: boolean }
 export type Stage = 'refs' | 'questions' | 'finds' | 'files' | 'build' | 'edit';
 export interface Flow { stage: Stage; model: ModelId; kind: string; refs: Ref[]; style: Style | null; questions: Question[]; answers: Record<string, string>; songs: Find[]; clips: Find[]; chat: { who: 'you' | 'claude'; text: string }[] }
 type Files = (id: string) => Blob | undefined;
@@ -31,11 +31,25 @@ export async function makeQuestions(p: Project, f: Flow, r: Run) {
   const q = list(j.questions).map((x, i) => ({ id: `q${i}`, question: str(x.question, 200), options: (Array.isArray(x.options) ? x.options : []).map((o) => str(o, 80)).filter(Boolean).slice(0, 4) })).filter((x) => x.question).slice(0, 5);
   if (!q.length) throw new AskError('invalid_json', 'No questions came back. Try again'); return q;
 }
+/** Sites whose pages have a real download button. Everything else can only be opened and watched. */
+const SAVES = ['pexels.com', 'pixabay.com', 'mixkit.co', 'coverr.co', 'videvo.net', 'freesound.org', 'archive.org', 'commons.wikimedia.org', 'freemusicarchive.org', 'incompetech.com'];
+export const canSave = (url: string) => { try { const h = new URL(url).hostname; return SAVES.some((d) => h === d || h.endsWith('.' + d)); } catch { return false; } };
+
 export async function findMedia(p: Project, f: Flow, r: Run) {
-  const j = await askJson(`You are a video editor gathering material.\n${about(p, f)}\n${decided(f)}\n\nSearch the web for songs and clips for this edit. Find 3 to 5 songs that fit the rhythm and mood, and 5 to 8 clips of the exact moments the edit needs. Include both free to use material (Pexels, Pixabay, Mixkit, the YouTube Audio Library, Freesound) and well known copyrighted material when it is the natural choice. Link to the page where the item can be watched, heard or downloaded, and never invent a link. If the video needs no clips because everything is drawn as motion graphics, return an empty clips list. Mark free as true only when the page says it may be reused.\n${LANG}\n\nReply with only this JSON:\n{"songs":[{"title":"","by":"","url":"","source":"site name","free":true,"why":"one short sentence"}],"clips":[same shape]}`, { model: f.model, webSearch: true, signal: r.signal });
-  const read = (v: unknown) => list(v).map((x) => ({ title: str(x.title, 140), by: str(x.by, 80), url: link(x.url), source: str(x.source, 40), free: x.free === true, why: str(x.why, 200) })).filter((x) => x.title && x.url).slice(0, 8);
-  const songs = read(j.songs), clips = read(j.clips);
-  if (!songs.length && !clips.length) throw new AskError('invalid_json', 'Nothing came back. Search again, or skip and use your own files'); return { songs, clips };
+  const j = await askJson(`You are a video editor gathering material.\n${about(p, f)}\n${decided(f)}\n\nFirst plan the moments this edit needs. Then search the web for 3 to 5 songs that fit the rhythm and mood, and for up to 8 clips, each filling one of those moments.\nRules for clips:\n- A clip must show the actual subject. If the request names a match, team, player, film or person, every clip must be of exactly that, including the right teams and year. Never offer a stranger or generic stock footage as a stand-in. Fewer clips, or none, is better than an unrelated one.\n- Prefer short highlights of the exact moment over a full match or a long compilation.\n- Copy pageTitle exactly from the search result with that url. If the title does not match what you are offering, leave it out. Never write a url from memory.\n- For generic subjects only, prefer sites with a download button: ${SAVES.slice(0, 8).join(', ')}.\n- If no clip is needed because everything is drawn as motion graphics, return an empty clips list.\nMark free as true only when the page says it may be reused.\n${LANG}\n\nReply with only this JSON:\n{"songs":[{"title":"","by":"","url":"","pageTitle":"","source":"site name","free":true,"why":"one short sentence"}],"clips":[{"title":"","by":"","url":"","pageTitle":"","source":"","free":false,"why":"which moment of the edit this fills and what it shows","at":"where in the video the moment is, such as 1:24, only if the page says so"}]}`, { model: f.model, webSearch: true, signal: r.signal });
+  const read = (v: unknown) => list(v).map((x) => ({ title: str(x.title, 140), by: str(x.by, 80), url: link(x.url), page: str(x.pageTitle, 200), source: str(x.source, 40), free: x.free === true, why: str(x.why, 240), at: str(x.at, 20) })).filter((x) => x.title && x.url).slice(0, 8);
+  let songs: Find[] = read(j.songs), clips: Find[] = read(j.clips);
+  if (songs.length || clips.length) {
+    r.note?.('Checking every link');
+    const all = [...songs, ...clips];
+    try {
+      const c = await askJson(`Check these links before a person opens them.\nThe request they are for: """${p.prompt}"""\n\n${all.map((x, i) => `${i}. ${x.url}\n   offered as: ${x.title}${x.by ? `, ${x.by}` : ''}\n   to be used for: ${x.why}`).join('\n')}\n\nLook up each url with web search. ok is true only if you found that exact url in a result and its real title is about the same thing it is offered as: the same teams, players, year, song or scene. ok is also false if it does not help the request. If you cannot find the url, ok is false.\n\nReply with only this JSON:\n{"links":[{"n":0,"pageTitle":"the real title found","ok":true}]}`, { model: f.model, webSearch: true, signal: r.signal });
+      const good = new Map(list(c.links).filter((x) => x.ok === true).map((x) => [Number(x.n), str(x.pageTitle, 200)]));
+      const keep = all.map((x, i) => (good.has(i) ? { ...x, page: good.get(i) || x.page, checked: true } : null));
+      songs = keep.slice(0, songs.length).filter((x) => !!x); clips = keep.slice(all.length - clips.length).filter((x) => !!x);
+    } catch (e) { if (r.signal.aborted) throw e; /* Shown as not checked. */ }
+  }
+  if (!songs.length && !clips.length) throw new AskError('invalid_json', 'No link passed the check. Search again, or skip and use your own files'); return { songs, clips };
 }
 
 const SCHEMA = `The timeline is JSON. Times are seconds.
@@ -57,7 +71,8 @@ const TASTE = `How to make it good:
 - Most cuts are plain. Use a transition or shake only where the music or action hits.
 - Sound design sells the edit: a whoosh into a move, a boom or impact on the drop, a riser before it. Two or three per ten seconds at most, never over speech.
 - Few words on screen, large, inside the middle 80% of the frame. One or two fonts. Solid colours, no gradients.
-- Never show the same stretch of a clip twice unless it is a deliberate replay.`;
+- Never show the same stretch of a clip twice unless it is a deliberate replay.
+- Use a file only for what it really shows. If a moment has no footage, do not cover it with an unrelated clip: draw it. For football that means a brief for a tactical board seen from above, with the pitch, both teams as numbered dots, the pass or shot as a moving line and the ball following it, using only facts in the request or answers.`;
 const inventory = (p: Project) => p.media.map((m) => {
   if (m.kind !== 'audio') return `- ${m.id} (${m.kind}) "${m.name}" ${m.width}x${m.height}${m.kind === 'video' ? `, ${m.duration.toFixed(2)} s, sound: ${m.hasAudio ? 'yes' : 'no'}, most movement at ${m.moments?.join(', ') || 'unknown'} s` : ''}`;
   return `- ${m.id} (audio) "${m.name}" ${m.duration.toFixed(2)} s, ${m.bpm || 'unknown'} bpm, drops at ${m.drops?.join(', ') || 'none found'} s, beats: ${(m.beats ?? []).slice(0, 320).map((b) => b.toFixed(2)).join(' ') || 'none found'}`;
