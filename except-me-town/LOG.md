@@ -191,3 +191,7 @@
 - Stats blocked since 12-21: Windsor Free plan allows 1 connected account but 2 are connected (instagram, youtube), so reads are paused (re-confirmed 12-26). Owner: disconnect Instagram in Windsor or upgrade, then pull views/subs.
 - Takeaway: mystery/twist stories with a dark reveal beat gag-style ones; only one upload a day is possible on the Windsor Free plan, so 2 runs a day only produced 1 upload.
 - No more scheduled videos after this report.
+
+## 2026-12-26 20:41 run (17:41 UTC): NO new video (skipped on purpose)
+- Windsor action history shows today's 1 upload was already used at 13:24 UTC (everyone-can-sing, md5iPJ2CUxo); plan is still Free (1 upload a day, resets 08:00 UTC 2026-12-27). This was the last allowed run, so a new Short could never be uploaded. No render, no TTS spent. Final 14-day report above stands.
+- Owner to-do: disconnect Instagram in Windsor (or upgrade) to unblock stats reads, then check views/subs for the 12-22..12-26 Shorts.
