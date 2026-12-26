@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Captions as Icon } from 'lucide-react';
 import { fixSpelling } from '../ai/flow';
 import { heard, LOOKS, pagesOf, retype, type Page } from '../captions/captions';
-import { transcribe } from '../captions/transcribe';
+import { transcribe, warm } from '../captions/transcribe';
 import { cleanCaptions } from '../project/ops';
 import { FONTS, type Captions } from '../project/types';
 import type { Session } from './App';
@@ -11,20 +11,20 @@ import { Colour } from './Editor';
 
 export function CaptionPanel({ s, seek }: { s: Session; seek: (t: number) => void }) {
   const p = s.doc.project, c = p.captions ?? null, h = heard(p), all = [...h.speech, ...h.music], done = all.filter((id) => p.media.find((m) => m.id === id)?.words);
-  const [lang, setLang] = useState<'tr' | 'en'>(() => p.media.find((m) => m.lang)?.lang ?? (navigator.language.startsWith('tr') ? 'tr' : 'en')), [off, setOff] = useState<string[]>(h.speech.length ? h.music : []), [busy, setBusy] = useState<{ text: string; done: number | null } | null>(null), [error, setError] = useState(''), [redo, setRedo] = useState(false), ctl = useRef<AbortController | null>(null), now = useRef(s); now.current = s;
-  useEffect(() => () => ctl.current?.abort(), []);
+  const [lang, setLang] = useState<'tr' | 'en'>(() => p.media.find((m) => m.lang)?.lang ?? (navigator.language.startsWith('tr') ? 'tr' : 'en')), [off, setOff] = useState<string[]>(h.speech.length ? h.music : []), [busy, setBusy] = useState<{ text: string; done: number | null; said?: string } | null>(null), [error, setError] = useState(''), [redo, setRedo] = useState(false), ctl = useRef<AbortController | null>(null), now = useRef(s); now.current = s;
+  useEffect(() => { void warm(); return () => ctl.current?.abort(); }, []);
   const job = async (text: string, fn: (signal: AbortSignal) => Promise<void>) => {
     const k = (ctl.current = new AbortController()); setError(''); setBusy({ text, done: null }); let lock: WakeLockSentinel | undefined; try { lock = await navigator.wakeLock?.request('screen'); } catch { /* not allowed here */ }
     try { await fn(k.signal); } catch (e) { if (!k.signal.aborted) setError((e as Error).message); } finally { void lock?.release().catch(() => undefined); setBusy(null); }
   };
   const use = all.filter((id) => !off.includes(id));
   const listen = () => job('Starting', async (signal) => {
-    const files = use.flatMap((id) => { const file = s.file(id), m = p.media.find((x) => x.id === id); return file && m ? [{ id, file, duration: m.duration }] : []; }), got = await transcribe(files, lang, 'fast', signal, (text, d) => { if (!signal.aborted) setBusy({ text, done: d }); });
+    const files = use.flatMap((id) => { const file = s.file(id), m = p.media.find((x) => x.id === id); return file && m ? [{ id, file, duration: m.duration }] : []; }), got = await transcribe(files, lang, 'fast', signal, (text, d, said) => { if (!signal.aborted) setBusy({ text, done: d, said }); });
     if (![...got.values()].some((w) => w.length)) throw new Error('No speech was found. Check the language and that the clip has a clear voice');
     const q = now.current.doc.project; now.current.setProject({ ...q, media: q.media.map((m) => (got.has(m.id) ? { ...m, words: got.get(m.id), lang } : m)), captions: q.captions ?? cleanCaptions(LOOKS[0].style) }); setRedo(false);
   });
   const spelling = () => job('Checking spelling', async (signal) => { const before = now.current.doc.project, media = await fixSpelling(before, s.doc.flow, { signal }); if (signal.aborted) return; const q = now.current.doc.project; if (q.media !== before.media) throw new Error('The words changed while Claude was checking them. Try again'); now.current.setProject({ ...q, media }); });
-  if (busy) return <div className="exporting" role="status"><b>{busy.done === null ? busy.text : `${Math.round(busy.done * 100)}%`}</b><progress value={busy.done ?? undefined} /><p className="lead">{busy.done === null ? '' : `${busy.text}. `}Keep this screen open.</p><button className="button quiet wide" onClick={() => ctl.current?.abort()}>Stop</button></div>;
+  if (busy) return <div className="exporting" role="status"><b>{busy.done === null ? busy.text : `${Math.round(busy.done * 100)}%`}</b><progress value={busy.done ?? undefined} /><p className="lead">{busy.done === null ? '' : `${busy.text}. `}Keep this screen open.</p>{busy.said && <p className="said">{busy.said}</p>}<button className="button quiet wide" onClick={() => ctl.current?.abort()}>Stop</button></div>;
   if (!c || !done.length || redo) return <>
     {error && <p className="error" role="alert">{error}</p>}
     {!all.length ? <p className="lead">There is nothing to listen to yet. Add a clip or a voice recording, and turn up Clip volume if it is at 0%.</p> : <><h3>Spoken language</h3><Choice label="Spoken language" value={lang} options={[{ value: 'tr', name: 'Turkish' }, { value: 'en', name: 'English' }]} onChange={setLang} />
