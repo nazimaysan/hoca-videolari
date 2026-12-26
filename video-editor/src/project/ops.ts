@@ -1,5 +1,5 @@
 import { ANIMS, FONTS, SFX, TEMPLATES, TRANSITIONS } from './types';
-import type { Layer, Media, Project, Shot, Sound } from './types';
+import type { Captions, Layer, Media, Project, Shot, Sound } from './types';
 
 export const uid = () => Math.random().toString(36).slice(2, 10);
 export const MIN = 0.1;
@@ -74,6 +74,10 @@ export function cleanSound(v: unknown, media: Media[]): Sound | null {
     dur: Math.min(num(r.dur, m ? m.duration : 5, MIN, 1e4), m ? m.duration - start : 15), volume: num(r.volume, m ? 0.9 : 0.6, 0, 2),
     role: m ? oneOf(r.role, ['music', 'voice', 'sfx'] as const, 'music') : 'sfx' };
 }
+export function cleanCaptions(v: unknown): Captions {
+  const r = obj(v), some = (x: unknown) => (x === null || x === undefined ? null : hex(x, '#111111'));
+  return { show: r.show !== false, font: oneOf(r.font, FONTS, 'Montserrat'), size: num(r.size, 0.09, 0.03, 0.25), y: num(r.y, 0.72, 0, 1), color: hex(r.color, '#ffffff'), active: hex(r.active, '#ffe14d'), outline: some(r.outline), box: some(r.box), upper: r.upper === true, words: Math.round(num(r.words, 3, 1, 8)), pop: r.pop !== false };
+}
 /** Turns whatever Claude returned into a timeline that can always be drawn. */
 export function applyPlan(p: Project, plan: unknown): Project {
   const r = obj(plan), next = { ...p, updated: Date.now() };
@@ -85,6 +89,7 @@ export function applyPlan(p: Project, plan: unknown): Project {
   }).filter((x): x is Layer => !!x);
   if (Array.isArray(r.sounds)) next.sounds = list(r.sounds).slice(0, 200).map((s) => cleanSound(s, p.media)).filter((x): x is Sound => !!x);
   if (r.grade) { const g = obj(r.grade); next.grade = { contrast: num(g.contrast, 1, 0.5, 2), saturation: num(g.saturation, 1, 0, 2), brightness: num(g.brightness, 1, 0.5, 1.5) }; }
+  if (p.captions && r.captions) next.captions = cleanCaptions({ ...p.captions, ...obj(r.captions) });
   if (typeof r.name === 'string' && r.name.trim()) next.name = r.name.trim().slice(0, 48);
   // Ids must be unique for selection to work.
   for (const k of ['shots', 'layers', 'sounds'] as const) { const seen = new Set<string>(); (next[k] as { id: string }[]) = next[k].map((x) => { const id = seen.has(x.id) ? uid() : x.id; seen.add(id); return { ...x, id }; }); }

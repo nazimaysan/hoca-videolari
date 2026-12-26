@@ -41,7 +41,7 @@ export function App() {
     if (!join) { setPast((h) => [...h.slice(-80), d.project]); setFuture([]); } put({ ...d, project: { ...p, updated: now } });
   };
   // Undo never brings back an old media list, because the files themselves are not undone.
-  const step = (from: Project[], setFrom: typeof setPast, setTo: typeof setPast) => (from.length ? () => { const d = cur.current!; label.current.name = ''; setFrom(from.slice(0, -1)); setTo((h) => [...h, d.project]); put({ ...d, project: { ...from.at(-1)!, media: d.project.media } }); } : undefined);
+  const step = (from: Project[], setFrom: typeof setPast, setTo: typeof setPast) => (from.length ? () => { const d = cur.current!; label.current.name = ''; setFrom(from.slice(0, -1)); setTo((h) => [...h, d.project]); put({ ...d, project: { ...from.at(-1)!, media: d.project.media.map((m) => { const old = from.at(-1)!.media.find((x) => x.id === m.id); return old ? { ...m, words: old.words, lang: old.lang } : m; }) } }); } : undefined);
   const session: Session = {
     doc, saveError, file: (id) => files.current.get(id), setProject, undo: step(past, setPast, setFuture), redo: step(future, setFuture, setPast),
     setFlow: (f) => put({ ...cur.current!, flow: { ...cur.current!.flow, ...f } }),

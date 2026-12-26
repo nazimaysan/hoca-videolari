@@ -63,7 +63,8 @@ layers: drawn over the picture, later ones on top.
   Templates, all params are strings: phone {title, app, lines "a|b|c" (rows shown inside the app), accent, color, bg "#rrggbb" or "" for see-through, ink (title colour), time} a 3D phone that spins in, wakes and opens an app, needs 3.5 s or more. title {text, font, color, bg}. score {home, away, homeScore, awayScore, note, accent, pos "top|bottom"}. player {name, detail, number, accent}. counter {from, to, prefix, suffix, label, color, bg}.
   Use a template when it is what the moment needs. Otherwise write a brief, and it will be drawn in code, 2D or 3D.
 sounds: {"mediaId":"song1","start":0,"in":0,"dur":20,"volume":0.9,"role":"music|voice"} or {"sfx":one of ${SFX.join('|')},"start":1.5,"volume":0.2-0.8}
-grade: {"contrast":1,"saturation":1,"brightness":1}`;
+grade: {"contrast":1,"saturation":1,"brightness":1}
+captions: only when the timeline already has them. They are made from the speech and follow the cuts by themselves, so never write the speech again as text layers. Style fields: {"show":true,"font":"","size":0.09,"y":0.72,"color":"#rrggbb","active":"#rrggbb" (word being spoken),"outline":"#rrggbb" or null,"box":"#rrggbb" or null,"upper":true,"words":1-8 at a time,"pop":true}`;
 const TASTE = `How to make it good:
 - Open on the strongest moment. The first second decides whether people stay.
 - With a song, put cuts on its beats. Use the beat times given, choose "in" of the song so its drop lands on the key moment, and remember that beat times are in song time, so timeline time = beat - in + start.
@@ -73,9 +74,10 @@ const TASTE = `How to make it good:
 - Few words on screen, large, inside the middle 80% of the frame. One or two fonts. Solid colours, no gradients.
 - Never show the same stretch of a clip twice unless it is a deliberate replay.
 - Use a file only for what it really shows. If a moment has no footage, do not cover it with an unrelated clip: draw it. For football that means a brief for a tactical board seen from above, with the pitch, both teams as numbered dots, the pass or shot as a moving line and the ball following it, using only facts in the request or answers.`;
+const speech = (m: Project['media'][number]) => (m.words?.length ? `, speech with start times: ${m.words.slice(0, 900).map((w) => `${w.start.toFixed(1)} ${w.text}`).join(' | ')}` : '');
 const inventory = (p: Project) => p.media.map((m) => {
-  if (m.kind !== 'audio') return `- ${m.id} (${m.kind}) "${m.name}" ${m.width}x${m.height}${m.kind === 'video' ? `, ${m.duration.toFixed(2)} s, sound: ${m.hasAudio ? 'yes' : 'no'}, most movement at ${m.moments?.join(', ') || 'unknown'} s` : ''}`;
-  return `- ${m.id} (audio) "${m.name}" ${m.duration.toFixed(2)} s, ${m.bpm || 'unknown'} bpm, drops at ${m.drops?.join(', ') || 'none found'} s, beats: ${(m.beats ?? []).slice(0, 320).map((b) => b.toFixed(2)).join(' ') || 'none found'}`;
+  if (m.kind !== 'audio') return `- ${m.id} (${m.kind}) "${m.name}" ${m.width}x${m.height}${m.kind === 'video' ? `, ${m.duration.toFixed(2)} s, sound: ${m.hasAudio ? 'yes' : 'no'}, most movement at ${m.moments?.join(', ') || 'unknown'} s` : ''}${speech(m)}`;
+  return `- ${m.id} (audio) "${m.name}" ${m.duration.toFixed(2)} s, ${m.bpm || 'unknown'} bpm, drops at ${m.drops?.join(', ') || 'none found'} s, beats: ${(m.beats ?? []).slice(0, 320).map((b) => b.toFixed(2)).join(' ') || 'none found'}${speech(m)}`;
 }).join('\n') || '- No files. Build everything from backgrounds, text and motion graphics.';
 
 const KIT = `Write JavaScript that is the body of function(kit, THREE). It must return {setup(){}, draw(ctx, t){}}; setup is optional. draw is called for any t from 0 to kit.dur, in any order, so everything must be computed from t alone. No timers, no Math.random, no DOM, no network, no images.
@@ -113,7 +115,7 @@ async function realise(p: Project, plan: Record<string, unknown>, f: Flow, r: Ru
   next = { ...next, layers: next.layers.filter((l) => l.kind !== 'motion' || l.template || (l.code && !broken.has(keyOf(l, next.width, next.height)))) };
   return { project: next, failed, drawn: n };
 }
-const compact = (p: Project) => JSON.stringify({ shots: p.shots, layers: p.layers.map((l) => (l.kind === 'motion' ? { ...l, code: undefined, drawnInCode: !!l.code } : l)), sounds: p.sounds, grade: p.grade }, (_, v) => (typeof v === 'number' ? +v.toFixed(3) : v));
+const compact = (p: Project) => JSON.stringify({ shots: p.shots, layers: p.layers.map((l) => (l.kind === 'motion' ? { ...l, code: undefined, drawnInCode: !!l.code } : l)), sounds: p.sounds, grade: p.grade, captions: p.captions ?? undefined }, (_, v) => (typeof v === 'number' ? +v.toFixed(3) : v));
 
 export async function build(p: Project, f: Flow, files: Files, r: Run) {
   r.note?.('Looking at your clips');
@@ -137,7 +139,15 @@ export async function build(p: Project, f: Flow, files: Files, r: Run) {
 export async function change(p: Project, f: Flow, request: string, at: number, files: Files, r: Run) {
   r.note?.('Reading the timeline'); const max = await images(), sheets = max && p.media.some((m) => m.kind !== 'audio') ? await contactSheets(p.media, files, Math.min(2, max)) : [];
   r.note?.('Working on it');
-  const j = await askJson(`You are a video editor changing an edit the person already has.\n${about(p, f)}\n${decided(f)}\n\nFiles:\n${inventory(p)}\n\n${SCHEMA}\n\nThe timeline now:\n${compact(p)}\n\nEarlier messages:\n${f.chat.slice(-6).map((c) => `${c.who}: ${c.text}`).join('\n') || 'none'}\n\nThe playhead is at ${at.toFixed(2)} s. The person asks: """${request}"""\n\n${TASTE}\n\nChange only what they asked for. Return the full list for each part that changes, keep the id of everything you keep, and leave out parts that stay the same. To redraw a graphic that is drawn in code, keep its id and add a "brief".\n\nReply with only JSON: {"reply":"one or two sentences on what you changed, or a question if you cannot tell what they want","shots":[],"layers":[],"sounds":[],"grade":{}}\n${LANG}`, { model: f.model, signal: r.signal, images: sheets });
+  const j = await askJson(`You are a video editor changing an edit the person already has.\n${about(p, f)}\n${decided(f)}\n\nFiles:\n${inventory(p)}\n\n${SCHEMA}\n\nThe timeline now:\n${compact(p)}\n\nEarlier messages:\n${f.chat.slice(-6).map((c) => `${c.who}: ${c.text}`).join('\n') || 'none'}\n\nThe playhead is at ${at.toFixed(2)} s. The person asks: """${request}"""\n\n${TASTE}\n\nChange only what they asked for. Return the full list for each part that changes, keep the id of everything you keep, and leave out parts that stay the same. To redraw a graphic that is drawn in code, keep its id and add a "brief".\n\nReply with only JSON: {"reply":"one or two sentences on what you changed, or a question if you cannot tell what they want","shots":[],"layers":[],"sounds":[],"grade":{},"captions":{}}\n${LANG}`, { model: f.model, signal: r.signal, images: sheets });
   const { project, failed } = await realise(p, j, f, r);
   return { project: p.shots.length && !project.shots.length ? p : project, reply: (str(j.reply, 800) || 'Done') + (failed.length ? `\nCould not draw: ${failed.join(', ')}.` : '') };
+}
+
+/** Corrects misheard words without moving them in time. */
+export async function fixSpelling(p: Project, f: Flow, r: Run) {
+  const all = p.media.flatMap((m) => (m.words ?? []).map((w, i) => ({ id: m.id, i, text: w.text }))).slice(0, 3000);
+  const j = await askJson(`These are the words of a video, written down by speech recognition, in order. Language: ${p.media.find((m) => m.lang)?.lang === 'tr' ? 'Turkish' : 'English'}. The video: ${p.prompt || p.name}\n\n${all.map((w, n) => `${n}:${w.text}`).join(' ')}\n\nCorrect spelling, names, capitals, punctuation and clearly misheard words. Do not rephrase, translate or change what was said. Each number stays one entry. Return only the entries that change, and nothing if all are right.\n\nReply with only this JSON:\n{"fix":{"12":"corrected"}}`, { model: f.model, signal: r.signal, effort: 'low' });
+  const fix = new Map(Object.entries((j.fix ?? {}) as object).flatMap(([n, v]) => { const w = all[Number(n)], t = str(v, 60); return w && t ? [[`${w.id}/${w.i}`, t] as const] : []; }));
+  return p.media.map((m) => (m.words ? { ...m, words: m.words.map((w, i) => ({ ...w, text: fix.get(`${m.id}/${i}`) ?? w.text })) } : m));
 }

@@ -1,3 +1,4 @@
+export interface Word { text: string; start: number; end: number }
 export type MediaKind = 'video' | 'image' | 'audio';
 export interface Media {
   id: string; name: string; kind: MediaKind; duration: number; width: number; height: number; hasAudio: boolean;
@@ -5,6 +6,8 @@ export interface Media {
   bpm?: number; beats?: number[]; drops?: number[];
   /** Seconds in the clip where a lot moves, filled for video files. */
   moments?: number[];
+  /** What is said in the file, in file time. */
+  words?: Word[]; lang?: 'tr' | 'en';
 }
 export const TRANSITIONS = ['cut', 'fade', 'flash', 'whip', 'zoom'] as const;
 export const ANIMS = ['none', 'pop', 'rise', 'type', 'slam'] as const;
@@ -37,7 +40,11 @@ export interface Sound {
   volume: number; role: 'music' | 'voice' | 'sfx';
 }
 export interface Grade { contrast: number; saturation: number; brightness: number }
+export interface Captions {
+  show: boolean; font: Font; size: number; y: number; color: string; active: string;
+  outline: string | null; box: string | null; upper: boolean; words: number; pop: boolean;
+}
 export interface Project {
   id: string; name: string; prompt: string; updated: number; width: number; height: number; fps: number;
-  media: Media[]; shots: Shot[]; layers: Layer[]; sounds: Sound[]; grade: Grade;
+  media: Media[]; shots: Shot[]; layers: Layer[]; sounds: Sound[]; grade: Grade; captions?: Captions | null;
 }

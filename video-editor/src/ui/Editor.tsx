@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import { ArrowLeft, ArrowUp, ChevronLeft, ChevronRight, Film, MessageSquare, Music, Pause, Play, Plus, Redo2, Scissors, Settings2, Shapes, SlidersHorizontal, Trash2, Type, Undo2 } from 'lucide-react';
+import { ArrowLeft, ArrowUp, Captions as CaptionsIcon, ChevronLeft, ChevronRight, Film, MessageSquare, Music, Pause, Play, Plus, Redo2, Scissors, Settings2, Shapes, SlidersHorizontal, Trash2, Type, Undo2 } from 'lucide-react';
 import { answeredBy, MODELS, saveFile } from '../ai/claude';
 import { change } from '../ai/flow';
 import { exportVideo, type Result } from '../export/export';
@@ -8,9 +8,10 @@ import { ANIMS, FONTS, SFX, TEMPLATES, TRANSITIONS, type Layer, type Media, type
 import { Player } from '../render/player';
 import type { Session } from './App';
 import { Choice, clock, Files, Sheet, Slide, Working } from './bits';
+import { CaptionPanel } from './CaptionPanel';
 import { Timeline } from './Timeline';
 
-type Panel = '' | 'media' | 'text' | 'graphic' | 'sound' | 'ask' | 'look' | 'edit' | 'export';
+type Panel = '' | 'media' | 'text' | 'graphic' | 'sound' | 'captions' | 'ask' | 'look' | 'edit' | 'export';
 const FIELDS: Record<Template, [string, string, string][]> = {
   phone: [['title', 'Title', 'Meet the app'], ['app', 'App name', 'Firstcut'], ['lines', 'Rows in the app, split by |', 'Plan | Cut | Share'], ['accent', 'App colour', '#0f7a3d'], ['bg', 'Background', '#f1f1ef']],
   title: [['text', 'Words', 'LAST MINUTE'], ['color', 'Colour', ''], ['bg', 'Background', '']],
@@ -45,6 +46,7 @@ export function Editor({ s }: { s: Session }) {
     text: () => ['Text', <><p className="lead">The text starts at the playhead.</p><button className="button wide" onClick={() => addLayer({ kind: 'text', text: 'Your text', dur: 2, font: 'Anton', size: 0.13, y: 0.5, anim: 'pop', color: total ? '#ffffff' : '#111111' })}><Plus />Add text</button></>],
     graphic: () => ['Graphics', <><div className="grid">{TEMPLATES.map((k) => <button key={k} onClick={() => addLayer({ kind: 'motion', name: NAMES[k], template: k, dur: k === 'phone' ? 5 : 3, params: Object.fromEntries(FIELDS[k].map(([f, , v]) => [f, v])) })}>{NAMES[k]}</button>)}</div><p className="lead">For anything else, ask Claude and it will draw it in code.</p><button className="button quiet wide" onClick={() => setPanel(desktop ? '' : 'ask')}><MessageSquare />Ask Claude</button></>],
     sound: () => ['Sound', <><h3>Effects</h3><div className="grid">{SFX.map((k) => <button key={k} onClick={() => { if (needShots()) return; const id = uid(); add({ sounds: [{ id, sfx: k, start: Math.min(t(), total - 0.1), volume: 0.6 }] }, id); }}>{k.replace('-', ' ')}</button>)}</div><h3>Music and voice</h3><MediaPanel s={s} onAdd={addMedia} only="audio" /></>],
+    captions: () => ['Captions', <CaptionPanel key="c" s={s} seek={(n) => player?.seek(n)} />],
     ask: () => ['Ask Claude', <Ask key="a" s={s} at={t} onDone={() => setSel('')} />],
     look: () => ['Look', <Look key="l" p={p} set={set} />],
     edit: () => ['Edit', shot ? <ShotEdit x={shot} p={p} patch={patch} move={(n) => set(moveShot(p, sel, n))} /> : layer ? <LayerEdit x={layer} patch={patch} /> : sound ? <SoundEdit x={sound} patch={patch} /> : <p className="lead">Choose something on the timeline to change it.</p>],
@@ -60,7 +62,7 @@ export function Editor({ s }: { s: Session }) {
     <Timeline p={p} player={player} file={s.file} selected={sel} onSelect={pick} onChange={set} />
     <nav className="tools" aria-label="Tools">{sel && !desktop ? <>
       {act(<ChevronLeft />, 'Back', () => pick(''))}{act(<SlidersHorizontal />, 'Edit', () => setPanel(panel === 'edit' ? '' : 'edit'))}{shot && <>{act(<Scissors />, 'Split', cut)}{act(<ChevronLeft />, 'Earlier', () => set(moveShot(p, sel, -1)), i <= 0)}{act(<ChevronRight />, 'Later', () => set(moveShot(p, sel, 1)), i >= p.shots.length - 1)}</>}{act(<Trash2 />, 'Delete', remove)}
-    </> : <>{!desktop && tool('ask', <MessageSquare />, 'Ask')}{tool('media', <Film />, 'Media')}{tool('text', <Type />, 'Text')}{tool('graphic', <Shapes />, 'Graphics')}{tool('sound', <Music />, 'Sound')}{act(<Scissors />, 'Split', cut, !p.shots.length)}{tool('look', <Settings2 />, 'Look')}{desktop && act(<Trash2 />, 'Delete', remove, !sel)}</>}</nav>
+    </> : <>{!desktop && tool('ask', <MessageSquare />, 'Ask')}{tool('media', <Film />, 'Media')}{tool('text', <Type />, 'Text')}{tool('graphic', <Shapes />, 'Graphics')}{tool('sound', <Music />, 'Sound')}{tool('captions', <CaptionsIcon />, 'Captions')}{desktop && act(<Scissors />, 'Split', cut, !p.shots.length)}{tool('look', <Settings2 />, 'Look')}{desktop && act(<Trash2 />, 'Delete', remove, !sel)}</>}</nav>
     {shown ? <Sheet key={panel || 'edit'} title={shown[0]} onClose={() => { if (panel === 'edit' || !panel) setSel(''); setPanel(''); }}>{shown[1]}</Sheet> : desktop && <section className="sheet idle"><p className="lead">Choose something on the timeline to change it, or add something new from the tools.</p></section>}
   </div>;
 }
@@ -70,7 +72,7 @@ function MediaPanel({ s, onAdd, only }: { s: Session; onAdd: (m: Media) => void;
     <ul className="rows">{list.map((m) => <li key={m.id}><div><b className="cut">{m.name}</b><span>{m.kind === 'image' ? 'Photo' : clock(m.duration)}{m.bpm ? `, ${m.bpm} bpm` : ''}</span></div><button className="button quiet" aria-label={`Add ${m.name}`} onClick={() => onAdd(m)}>Add</button></li>)}</ul></>;
 }
 type Patch = (o: object, label?: string) => void;
-const Colour = ({ label, value, onChange }: { label: string; value: string; onChange: (v: string) => void }) => <label className="colour"><span>{label}</span><input type="color" value={/^#[0-9a-f]{6}$/i.test(value) ? value : '#ffffff'} onChange={(e) => onChange(e.target.value)} /></label>;
+export const Colour = ({ label, value, onChange }: { label: string; value: string; onChange: (v: string) => void }) => <label className="colour"><span>{label}</span><input type="color" value={/^#[0-9a-f]{6}$/i.test(value) ? value : '#ffffff'} onChange={(e) => onChange(e.target.value)} /></label>;
 function ShotEdit({ x, p, patch, move }: { x: Shot; p: Project; patch: Patch; move: (n: number) => void }) {
   const m = p.media.find((k) => k.id === x.mediaId), i = p.shots.indexOf(x);
   return <><h3 className="cut">{m?.name ?? 'Background'}</h3><div className="only-wide pair"><button className="button quiet" disabled={!i} onClick={() => move(-1)}>Earlier</button><button className="button quiet" disabled={i === p.shots.length - 1} onClick={() => move(1)}>Later</button></div>

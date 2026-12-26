@@ -1,5 +1,6 @@
 import { shotAt } from '../project/ops';
 import type { MotionLayer, Project, Shot, TextLayer } from '../project/types';
+import { drawCaptions } from '../captions/draw';
 import { WEIGHT } from './fonts';
 
 export type Ctx = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
@@ -18,6 +19,7 @@ export function drawFrame(ctx: Ctx, p: Project, t: number, src: Sources) {
     if (l.kind === 'text') drawText(ctx, l, t - l.start, W, H);
     else { const b = src.motion(l); if (b) ctx.drawImage(b, 0, 0, W, H); }
   }
+  drawCaptions(ctx, p, t);
   ctx.restore();
 }
 function drawShot(ctx: Ctx, p: Project, s: Shot, t: number, src: Sources, hasPrev: boolean) {

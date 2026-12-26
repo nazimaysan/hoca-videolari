@@ -19,7 +19,7 @@ export async function decodeAudio(f: Blob, from = 0, to = Infinity): Promise<Aud
     return out;
   } finally { input.dispose(); }
 }
-function mono(b: AudioBuffer, rate = 11025) {
+export function mono(b: AudioBuffer, rate = 11025) {
   const step = b.sampleRate / rate, out = new Float32Array(Math.floor(b.length / step)), ch = Array.from({ length: b.numberOfChannels }, (_, i) => b.getChannelData(i));
   for (let i = 0; i < out.length; i++) { let s = 0, n = 0; for (let j = Math.floor(i * step); j < (i + 1) * step && j < b.length; j++) for (const c of ch) { s += c[j]; n++; } out[i] = n ? s / n : 0; }
   return out;
