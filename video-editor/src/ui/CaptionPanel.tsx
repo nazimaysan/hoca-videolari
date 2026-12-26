@@ -11,9 +11,7 @@ import { Colour } from './Editor';
 
 export function CaptionPanel({ s, seek }: { s: Session; seek: (t: number) => void }) {
   const p = s.doc.project, c = p.captions ?? null, h = heard(p), all = [...h.speech, ...h.music], done = all.filter((id) => p.media.find((m) => m.id === id)?.words);
-  const [lang, setLang] = useState<'tr' | 'en'>(() => p.media.find((m) => m.lang)?.lang ?? (navigator.language.startsWith('tr') ? 'tr' : 'en')), [model, setModel] = useState<'fast' | 'accurate' | null>(null), [off, setOff] = useState<string[]>(h.speech.length ? h.music : []), [busy, setBusy] = useState<{ text: string; done: number | null } | null>(null), [error, setError] = useState(''), [redo, setRedo] = useState(false), ctl = useRef<AbortController | null>(null), now = useRef(s); now.current = s;
-  // The accurate model needs about 1.5 GB of memory, which is too much to assume on a phone.
-  const quality = model ?? (lang === 'tr' && ((navigator as { deviceMemory?: number }).deviceMemory ?? 4) > 4 ? 'accurate' : 'fast');
+  const [lang, setLang] = useState<'tr' | 'en'>(() => p.media.find((m) => m.lang)?.lang ?? (navigator.language.startsWith('tr') ? 'tr' : 'en')), [off, setOff] = useState<string[]>(h.speech.length ? h.music : []), [busy, setBusy] = useState<{ text: string; done: number | null } | null>(null), [error, setError] = useState(''), [redo, setRedo] = useState(false), ctl = useRef<AbortController | null>(null), now = useRef(s); now.current = s;
   useEffect(() => () => ctl.current?.abort(), []);
   const job = async (text: string, fn: (signal: AbortSignal) => Promise<void>) => {
     const k = (ctl.current = new AbortController()); setError(''); setBusy({ text, done: null }); let lock: WakeLockSentinel | undefined; try { lock = await navigator.wakeLock?.request('screen'); } catch { /* not allowed here */ }
@@ -21,7 +19,7 @@ export function CaptionPanel({ s, seek }: { s: Session; seek: (t: number) => voi
   };
   const use = all.filter((id) => !off.includes(id));
   const listen = () => job('Starting', async (signal) => {
-    const files = use.flatMap((id) => { const file = s.file(id), m = p.media.find((x) => x.id === id); return file && m ? [{ id, file, duration: m.duration }] : []; }), got = await transcribe(files, lang, quality, signal, (text, d) => { if (!signal.aborted) setBusy({ text, done: d }); });
+    const files = use.flatMap((id) => { const file = s.file(id), m = p.media.find((x) => x.id === id); return file && m ? [{ id, file, duration: m.duration }] : []; }), got = await transcribe(files, lang, 'fast', signal, (text, d) => { if (!signal.aborted) setBusy({ text, done: d }); });
     if (![...got.values()].some((w) => w.length)) throw new Error('No speech was found. Check the language and that the clip has a clear voice');
     const q = now.current.doc.project; now.current.setProject({ ...q, media: q.media.map((m) => (got.has(m.id) ? { ...m, words: got.get(m.id), lang } : m)), captions: q.captions ?? cleanCaptions(LOOKS[0].style) }); setRedo(false);
   });
@@ -30,9 +28,8 @@ export function CaptionPanel({ s, seek }: { s: Session; seek: (t: number) => voi
   if (!c || !done.length || redo) return <>
     {error && <p className="error" role="alert">{error}</p>}
     {!all.length ? <p className="lead">There is nothing to listen to yet. Add a clip or a voice recording, and turn up Clip volume if it is at 0%.</p> : <><h3>Spoken language</h3><Choice label="Spoken language" value={lang} options={[{ value: 'tr', name: 'Turkish' }, { value: 'en', name: 'English' }]} onChange={setLang} />
-      <h3>Quality</h3><Choice label="Quality" value={quality} options={[{ value: 'accurate', name: 'Accurate, 241 MB' }, { value: 'fast', name: 'Fast, 76 MB' }]} onChange={setModel} />
       <h3>Listen to</h3><div className="choice">{all.map((id) => <button key={id} aria-pressed={!off.includes(id)} onClick={() => setOff((o) => (o.includes(id) ? o.filter((x) => x !== id) : [...o, id]))}>{p.media.find((m) => m.id === id)?.name}</button>)}</div>
-      <p className="lead gap">This runs on your device, so nothing is uploaded. The first time also loads the speech model. Accurate hears Turkish much better, but it is slower and needs a phone with free memory.</p><button className="button wide" disabled={!use.length} onClick={listen}><Icon />Make captions</button></>}
+      <p className="lead gap">This runs on your device, so nothing is uploaded. The first time also loads the speech model. It mishears some words, more in Turkish than in English, so check the lines afterwards.</p><button className="button wide" disabled={!use.length} onClick={listen}><Icon />Make captions</button></>}
     {redo && <button className="button quiet wide" onClick={() => setRedo(false)}>Cancel</button>}</>;
   const set = (o: Partial<Captions>, k = '') => s.setProject({ ...p, captions: cleanCaptions({ ...c, ...o }) }, k && `cap-${k}`), pages = pagesOf(p);
   return <>{error && <p className="error" role="alert">{error}</p>}
