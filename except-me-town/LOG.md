@@ -181,3 +181,6 @@
 - Description: In this town, everyone can sing. The baker sings opera. The mayor sounds like an angel. Even the dragon hums in tune. Except me. When I sing, the windows crack. Everyone covers their ears. Then a giant robot attacked the town. Their pretty songs only made it dance. So I took a deep breath, and sang. The robot screamed and ran away. So in this town, everyone can sing, except me. Mine is a weapon. #shorts #roblox #story #exceptme #singing #animation
 - Tags: roblox, roblox story, except me, in this town, singing, animation, shorts. category_id 20, made_for_kids false, public.
 - Note: robot rig `bot` needs scale ~0.45; atk mood shots need camera pitch >=0.3 to see the subject. No stats pulled (Windsor reads paused). Final 14-day report is due after 2026-12-26 (the 12-26 runs still go ahead; the 12-26 20:41 run is the last one allowed to make a video).
+
+## 2026-12-26 16:23 run (13:23 UTC): pending everyone-can-sing Short UPLOADED
+- 2026-12-26: "In This Town, Everyone Can Sing... Except Me" (my singing is a weapon) - YouTube md5iPJ2CUxo, public (made 12-25). No new video, no TTS spent (1 upload a day; today's upload is used; the 20:41 run is the last one and writes the final report). Removed the uploaded mp4 from videos/.
