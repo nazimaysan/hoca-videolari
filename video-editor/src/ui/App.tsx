@@ -4,7 +4,7 @@ import { MODELS, type ModelId } from '../ai/claude';
 import { readMedia } from '../project/media';
 import { newProject, type Ratio } from '../project/ops';
 import { allProjects, deleteFile, deleteProject, loadFile, saveFile, saveProject, type Saved } from '../project/store';
-import type { Project } from '../project/types';
+import type { Media, Project } from '../project/types';
 import { Editor } from './Editor';
 import { FlowPages } from './FlowPages';
 import { Home } from './Home';
@@ -16,6 +16,8 @@ export interface Session {
   /** Replaces the project. A label groups quick changes, such as one drag, into one undo step. */
   setProject: (p: Project, label?: string) => void;
   addFiles: (f: Iterable<File>) => Promise<{ added: string[]; errors: string[] }>; removeMedia: (id: string) => void;
+  /** Stores what was found out about a file, without an undo step. */
+  learn: (id: string, what: Partial<Media>) => Project;
   undo?: () => void; redo?: () => void; close: () => void;
 }
 const LAST = 'firstcut-open';
@@ -41,7 +43,7 @@ export function App() {
     if (!join) { setPast((h) => [...h.slice(-80), d.project]); setFuture([]); } put({ ...d, project: { ...p, updated: now } });
   };
   // Undo never brings back an old media list, because the files themselves are not undone.
-  const step = (from: Project[], setFrom: typeof setPast, setTo: typeof setPast) => (from.length ? () => { const d = cur.current!; label.current.name = ''; setFrom(from.slice(0, -1)); setTo((h) => [...h, d.project]); put({ ...d, project: { ...from.at(-1)!, media: d.project.media.map((m) => { const old = from.at(-1)!.media.find((x) => x.id === m.id); return old ? { ...m, words: old.words, lang: old.lang } : m; }) } }); } : undefined);
+  const step = (from: Project[], setFrom: typeof setPast, setTo: typeof setPast) => (from.length ? () => { const d = cur.current!; label.current.name = ''; setFrom(from.slice(0, -1)); setTo((h) => [...h, d.project]); put({ ...d, project: { ...from.at(-1)!, media: d.project.media.map((m) => { const old = from.at(-1)!.media.find((x) => x.id === m.id); return old ? { ...m, words: old.words ?? m.words, lang: old.lang ?? m.lang } : m; }) } }); } : undefined);
   const session: Session = {
     doc, saveError, file: (id) => files.current.get(id), setProject, undo: step(past, setPast, setFuture), redo: step(future, setFuture, setPast),
     setFlow: (f) => put({ ...cur.current!, flow: { ...cur.current!.flow, ...f } }),
@@ -50,6 +52,7 @@ export function App() {
       for (const f of l) { try { const d = cur.current!, m = await readMedia(f, d.project); files.current.set(m.id, f); await saveFile(d.id, m.id, f).catch(() => setSaveError('Storage is full. This file will be gone after a reload')); const c = cur.current!; put({ ...c, project: { ...c.project, media: [...c.project.media, m] } }); added.push(m.id); } catch (e) { errors.push((e as Error).message || `${f.name} could not be opened`); } }
       return { added, errors };
     },
+    learn: (id, what) => { const d = cur.current!, project = { ...d.project, media: d.project.media.map((m) => (m.id === id ? { ...m, ...what } : m)) }; put({ ...d, project }); return project; },
     removeMedia: (id) => { const d = cur.current!, p = d.project; put({ ...d, project: { ...p, media: p.media.filter((m) => m.id !== id), shots: p.shots.filter((s) => s.mediaId !== id), sounds: p.sounds.filter((s) => s.mediaId !== id) } }); files.current.delete(id); void deleteFile(d.id, id).catch(() => undefined); },
     close: () => { clearTimeout(timer.current); void saveProject(cur.current!).catch(() => undefined).then(refresh); remember(null); setDoc(null); },
   };

@@ -1,3 +1,5 @@
+/** Loudness as digits 0 to 9, one per step. Times are seconds in the file. */
+export interface Sounding { step: number; levels: string; loud: number[]; pauses: [number, number][]; voice: boolean }
 export interface Word { text: string; start: number; end: number }
 export type MediaKind = 'video' | 'image' | 'audio';
 export interface Media {
@@ -7,7 +9,7 @@ export interface Media {
   /** Seconds in the clip where a lot moves, filled for video files. */
   moments?: number[];
   /** What is said in the file, in file time. */
-  words?: Word[]; lang?: 'tr' | 'en';
+  words?: Word[]; lang?: 'tr' | 'en'; sound?: Sounding;
 }
 export const TRANSITIONS = ['cut', 'fade', 'flash', 'whip', 'zoom'] as const;
 export const ANIMS = ['none', 'pop', 'rise', 'type', 'slam'] as const;

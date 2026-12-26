@@ -19,9 +19,10 @@ export function CaptionPanel({ s, seek }: { s: Session; seek: (t: number) => voi
   };
   const use = all.filter((id) => !off.includes(id));
   const listen = () => job('Starting', async (signal) => {
-    const files = use.flatMap((id) => { const file = s.file(id), m = p.media.find((x) => x.id === id); return file && m ? [{ id, file, duration: m.duration }] : []; }), got = await transcribe(files, lang, 'fast', signal, (text, d) => { if (!signal.aborted) setBusy({ text, done: d }); });
-    if (![...got.values()].some((w) => w.length)) throw new Error('No speech was found. Check the language and that the clip has a clear voice');
-    const q = now.current.doc.project; now.current.setProject({ ...q, media: q.media.map((m) => (got.has(m.id) ? { ...m, words: got.get(m.id), lang } : m)), captions: q.captions ?? cleanCaptions(LOOKS[0].style) }); setRedo(false);
+    const known = (id: string) => { const m = p.media.find((x) => x.id === id); return !redo && !!m?.words?.length && m.lang === lang; };
+    const files = use.filter((id) => !known(id)).flatMap((id) => { const file = s.file(id), m = p.media.find((x) => x.id === id); return file && m ? [{ id, file, duration: m.duration }] : []; }), got = !files.length ? new Map() : await transcribe(files, lang, 'fast', signal, (text, d) => { if (!signal.aborted) setBusy({ text, done: d }); });
+    if (!use.some(known) && ![...got.values()].some((w) => w.length)) throw new Error('No speech was found. Check the language and that the clip has a clear voice');
+    const q = now.current.doc.project; now.current.setProject({ ...q, media: q.media.map((m) => (got.has(m.id) ? { ...m, words: got.get(m.id), lang } : off.includes(m.id) ? { ...m, words: [] } : m)), captions: q.captions ?? cleanCaptions(LOOKS[0].style) }); setRedo(false);
   });
   const spelling = () => job('Checking spelling', async (signal) => { const before = now.current.doc.project, media = await fixSpelling(before, s.doc.flow, { signal }); if (signal.aborted) return; const q = now.current.doc.project; if (q.media !== before.media) throw new Error('The words changed while Claude was checking them. Try again'); now.current.setProject({ ...q, media }); });
   if (busy) return <div className="exporting" role="status"><b>{busy.done === null ? busy.text : `${Math.round(busy.done * 100)}%`}</b><progress value={busy.done ?? undefined} /><p className="lead">{busy.done === null ? '' : `${busy.text}. `}Keep this screen open.</p><button className="button quiet wide" onClick={() => ctl.current?.abort()}>Stop</button></div>;

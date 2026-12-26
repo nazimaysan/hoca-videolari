@@ -89,7 +89,7 @@ export function applyPlan(p: Project, plan: unknown): Project {
   }).filter((x): x is Layer => !!x);
   if (Array.isArray(r.sounds)) next.sounds = list(r.sounds).slice(0, 200).map((s) => cleanSound(s, p.media)).filter((x): x is Sound => !!x);
   if (r.grade) { const g = obj(r.grade); next.grade = { contrast: num(g.contrast, 1, 0.5, 2), saturation: num(g.saturation, 1, 0, 2), brightness: num(g.brightness, 1, 0.5, 1.5) }; }
-  if (p.captions && r.captions) next.captions = cleanCaptions({ ...p.captions, ...obj(r.captions) });
+  if (Object.keys(obj(r.captions)).length && (p.captions || p.media.some((m) => m.words?.length))) next.captions = cleanCaptions({ ...(p.captions ?? { outline: '#111111', upper: true }), ...obj(r.captions) });
   if (typeof r.name === 'string' && r.name.trim()) next.name = r.name.trim().slice(0, 48);
   // Ids must be unique for selection to work.
   for (const k of ['shots', 'layers', 'sounds'] as const) { const seen = new Set<string>(); (next[k] as { id: string }[]) = next[k].map((x) => { const id = seen.has(x.id) ? uid() : x.id; seen.add(id); return { ...x, id }; }); }

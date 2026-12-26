@@ -8,6 +8,7 @@ import { ANIMS, FONTS, SFX, TEMPLATES, TRANSITIONS, type Layer, type Media, type
 import { Player } from '../render/player';
 import type { Session } from './App';
 import { Choice, clock, Files, Sheet, Slide, Working } from './bits';
+import { hear } from '../audio/hear';
 import { CaptionPanel } from './CaptionPanel';
 import { Timeline } from './Timeline';
 
@@ -106,8 +107,8 @@ function Ask({ s, at, onDone }: { s: Session; at: () => number; onDone: () => vo
   const { flow } = s.doc, [text, setText] = useState(''), [busy, setBusy] = useState(''), [error, setError] = useState(''), ctl = useRef<AbortController | null>(null), end = useRef<HTMLDivElement>(null), now = useRef(s); now.current = s;
   useEffect(() => () => ctl.current?.abort(), []); useEffect(() => { end.current?.scrollIntoView({ block: 'nearest' }); }, [flow.chat.length, busy]);
   const send = async () => {
-    const q = text.trim(); if (!q || busy) return; const c = (ctl.current = new AbortController()), before = s.doc.project; setText(''); setError(''); setBusy('Starting'); s.setFlow({ chat: [...flow.chat, { who: 'you', text: q }] });
-    try { const r = await change(before, flow, q, at(), s.file, { signal: c.signal, note: (n) => { if (!c.signal.aborted) setBusy(n); } }); if (c.signal.aborted) return; const d = now.current.doc; if (d.project !== before) throw new Error('You changed the timeline while Claude was working, so its version was not applied. Ask again'); now.current.setProject(r.project); now.current.setFlow({ chat: [...d.flow.chat, { who: 'claude', text: r.reply }] }); onDone(); } catch (e) { if (!c.signal.aborted) { setError((e as Error).message); setText(q); } } finally { if (ctl.current === c) setBusy(''); }
+    const q = text.trim(); if (!q || busy) return; const c = (ctl.current = new AbortController()), note = (n: string) => { if (!c.signal.aborted) setBusy(n); }; let before = s.doc.project; setText(''); setError(''); setBusy('Starting'); s.setFlow({ chat: [...flow.chat, { who: 'you', text: q }] });
+    try { before = await hear(before, s.file, s.learn, { signal: c.signal, note }); const r = await change(before, flow, q, at(), s.file, { signal: c.signal, note }); if (c.signal.aborted) return; const d = now.current.doc; if (d.project !== before) throw new Error('You changed the timeline while Claude was working, so its version was not applied. Ask again'); now.current.setProject(r.project); now.current.setFlow({ chat: [...d.flow.chat, { who: 'claude', text: r.reply }] }); onDone(); } catch (e) { if (!c.signal.aborted) { setError((e as Error).message); setText(q); } } finally { if (ctl.current === c) setBusy(''); }
   };
   return <div className="ask"><div className="chat">{!flow.chat.length && <p className="lead">Say what to change. For example: make the intro faster, or add a score bar when the goal goes in.</p>}{flow.chat.map((m, k) => <p key={k} className={m.who}>{m.text}</p>)}{busy && <Working text={busy} onStop={() => { ctl.current?.abort(); setBusy(''); }} />}{error && <p className="error" role="alert">{error}</p>}<div ref={end} /></div>
     <form onSubmit={(e) => { e.preventDefault(); void send(); }}><textarea rows={2} aria-label="What to change" placeholder="What should change?" value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && desktopKeys()) { e.preventDefault(); void send(); } }} /><button className="icon solid" aria-label="Send" disabled={!text.trim() || !!busy}><ArrowUp /></button></form>

@@ -4,6 +4,7 @@ import { answeredBy } from '../ai/claude';
 import { build, canSave, findMedia, findRefs, makeQuestions, type Find, type Flow, type Stage } from '../ai/flow';
 import { quickCut } from '../project/ops';
 import type { Session } from './App';
+import { hear } from '../audio/hear';
 import { clock, Files, Working } from './bits';
 
 const STEPS: [Stage, string][] = [['refs', 'References'], ['questions', 'Questions'], ['finds', 'Songs and clips'], ['files', 'Your files'], ['build', 'Build']];
@@ -21,7 +22,7 @@ export function FlowPages({ s }: { s: Session }) {
   const refs = () => run('Searching for similar edits', async (r) => on(r, await findRefs(project, flow, r, flow.refs)));
   const questions = () => run('Preparing a few questions', async (r) => on(r, { questions: await makeQuestions(project, flow, r) }));
   const finds = () => run('Looking for songs and clips', async (r) => on(r, await findMedia(project, flow, r)));
-  const make = () => run('Starting', async (r) => { const d = latest.current.doc, out = await build(d.project, d.flow, latest.current.file, r); if (r.signal.aborted) return; latest.current.setProject({ ...out.project, media: latest.current.doc.project.media }); on(r, { stage: 'edit', chat: [{ who: 'claude', text: `${out.note}\nMade by ${answeredBy()}.` }] }); });
+  const make = () => run('Starting', async (r) => { const s0 = latest.current, heard = await hear(s0.doc.project, s0.file, s0.learn, r), out = await build(heard, s0.doc.flow, latest.current.file, r); if (r.signal.aborted) return; latest.current.setProject({ ...out.project, media: latest.current.doc.project.media }); on(r, { stage: 'edit', chat: [{ who: 'claude', text: `${out.note}\nMade by ${answeredBy()}.` }] }); });
   // Each page starts its own work once. A failure waits for the person to try again.
   useEffect(() => { if (started.current === flow.stage) return; started.current = flow.stage; if (flow.stage === 'refs' && !flow.refs.length) void refs(); if (flow.stage === 'questions' && !flow.questions.length) void questions(); if (flow.stage === 'finds' && !flow.songs.length && !flow.clips.length) void finds(); if (flow.stage === 'build') void make(); });
   const go = (stage: Stage) => { ctl.current?.abort(); setBusy(''); setError(''); s.setFlow({ stage }); scrollTo(0, 0); };

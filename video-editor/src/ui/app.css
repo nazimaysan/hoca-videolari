@@ -29,7 +29,7 @@ ul{list-style:none;margin:0;padding:0}.projects li,.rows li{display:flex;align-i
 .facts{margin:0}.facts div{padding:10px 0;border-bottom:1px solid var(--line)}dt{font-weight:600}dd{margin:0;color:var(--mid)}
 fieldset{border:0;padding:0;margin:0 0 32px}legend{font-weight:600;font-size:18px;padding:0;margin-bottom:12px;text-wrap:balance}fieldset input{margin-top:8px}
 .problem{border:1px solid var(--bad);border-radius:var(--r);padding:16px;margin-bottom:24px}.problem div{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
-.working{display:flex;flex-wrap:wrap;align-items:center;gap:16px;padding:16px 0}.working div{flex:1 1 180px}.working b,.working span{display:block}.working b{font-weight:600}.working span{color:var(--mid);font-size:15px}.working i{width:20px;height:20px;border-radius:50%;border:2px solid var(--line);border-top-color:var(--ink);animation:spin .8s linear infinite}@keyframes spin{to{transform:rotate(1turn)}}
+.working{display:flex;flex-wrap:wrap;align-items:center;gap:16px;padding:16px 0}.working div{flex:1 1 180px}.working .pair{display:flex;flex:none;gap:8px}.working b,.working span{display:block}.working b{font-weight:600}.working span{color:var(--mid);font-size:15px}.working i{width:20px;height:20px;border-radius:50%;border:2px solid var(--line);border-top-color:var(--ink);animation:spin .8s linear infinite}@keyframes spin{to{transform:rotate(1turn)}}
 .drop{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px}.drop span{color:var(--mid)}
 .editor{height:100dvh;display:grid;grid-template:56px minmax(0,1fr) auto 48px auto 68px/minmax(0,1fr);overflow:hidden;position:relative}
 .editor>*{grid-column:1}.name{flex:1;border-color:transparent;font-weight:600;padding:8px;text-overflow:ellipsis}
