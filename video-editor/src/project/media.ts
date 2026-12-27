@@ -61,6 +61,16 @@ export async function readMedia(f: File, p: Project): Promise<Media> {
     return { ...base, id: next('song'), kind: 'audio', duration, hasAudio, ...r };
   } finally { input.dispose(); }
 }
+/** Frames at the given times on one sheet, each with its time above it. */
+export async function frameSheet(f: Blob, times: number[], cols: number, w: number): Promise<Blob> {
+  const input = openInput(f), order = times.map((t, i) => ({ t, i })).sort((a, b) => a.t - b.t);
+  try {
+    const track = (await input.getPrimaryVideoTrack())!, h = Math.round((w * (await track.getDisplayHeight())) / (await track.getDisplayWidth())), c = new OffscreenCanvas(cols * (w + 6), Math.ceil(times.length / cols) * (h + 28)), x = c.getContext('2d')!; let k = 0;
+    x.fillStyle = '#ffffff'; x.fillRect(0, 0, c.width, c.height); x.font = '17px sans-serif'; x.textBaseline = 'top'; x.fillStyle = '#111111';
+    for await (const g of new CanvasSink(track, { width: w, height: h, fit: 'fill', poolSize: 1 }).canvasesAtTimestamps(order.map((o) => o.t))) { const { t, i } = order[k++], px = (i % cols) * (w + 6), py = Math.floor(i / cols) * (h + 28); x.fillText(`${t.toFixed(2)}s`, px, py + 4); if (g) x.drawImage(g.canvas, px, py + 24); }
+    return await c.convertToBlob({ type: 'image/jpeg', quality: 0.82 });
+  } finally { input.dispose(); }
+}
 /** Labelled frames from the clips, a few clips per image, so Claude can see what it is cutting. */
 export async function contactSheets(media: Media[], file: (id: string) => Blob | undefined, maxImages: number): Promise<Blob[]> {
   const clips = media.filter((m) => m.kind !== 'audio').slice(0, maxImages * 6); if (!clips.length || !maxImages) return [];

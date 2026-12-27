@@ -1,3 +1,4 @@
+import { skipWatching } from '../ai/watch';
 import { skipListening } from '../audio/hear';
 import { useEffect, useRef, type ReactNode } from 'react';
 import { X } from 'lucide-react';
@@ -18,5 +19,5 @@ export function Files({ onFiles, children, className = 'button', accept = 'video
   return <label className={className}>{children}<input type="file" multiple accept={accept} onChange={(e) => { const f = [...(e.target.files ?? [])]; e.target.value = ''; if (f.length) onFiles(f); }} /></label>;
 }
 export function Working({ text, onStop }: { text: string; onStop: () => void }) {
-  return <div className="working" role="status"><i /><div><b>{text}</b><span>Keep this screen open. It can take a few minutes</span></div><div className="pair">{/^(Listening|Loading the speech)/.test(text) && <button className="button quiet" onClick={skipListening}>Skip</button>}<button className="button quiet" onClick={onStop}>Stop</button></div></div>;
+  return <div className="working" role="status"><i /><div><b>{text}</b><span>Keep this screen open. It can take a few minutes</span></div><div className="pair">{/^(Listening|Loading the speech|Watching your clips)/.test(text) && <button className="button quiet" onClick={() => { skipListening(); skipWatching(); }}>Skip</button>}<button className="button quiet" onClick={onStop}>Stop</button></div></div>;
 }

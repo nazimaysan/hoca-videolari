@@ -1,8 +1,9 @@
 import { CanvasSink } from 'mediabunny';
 import { askJson, AskError, images, type ModelId } from '../ai/claude';
+import { grid, planFrames } from '../ai/watch';
 import { findBeats } from '../audio/beats';
 import { describe, loudness } from '../audio/hear';
-import { decodeAudio, mono, openInput } from '../project/media';
+import { decodeAudio, frameSheet, mono, openInput } from '../project/media';
 import { list } from '../project/ops';
 import { ANIMS, FONTS, SFX, TRANSITIONS } from '../project/types';
 import { facts, findCuts, look, type Look, type Sound } from './measure';
@@ -11,16 +12,6 @@ const MAX = 90, SIDE = 32, STEP = 1 / 13;
 type Run = { signal: AbortSignal; note: (s: string) => void };
 const stop = (r: Run) => { if (r.signal.aborted) throw new DOMException('Stopped', 'AbortError'); };
 
-/** Frames at the given times on one sheet, each with its time above it. */
-async function frames(f: Blob, times: number[], cols: number, tall: boolean): Promise<Blob> {
-  const input = openInput(f), order = times.map((t, i) => ({ t, i })).sort((a, b) => a.t - b.t);
-  try {
-    const track = (await input.getPrimaryVideoTrack())!, w = tall ? 168 : 272, h = Math.round((w * (await track.getDisplayHeight())) / (await track.getDisplayWidth())), c = new OffscreenCanvas(cols * (w + 6), Math.ceil(times.length / cols) * (h + 28)), x = c.getContext('2d')!; let k = 0;
-    x.fillStyle = '#ffffff'; x.fillRect(0, 0, c.width, c.height); x.font = '17px sans-serif'; x.textBaseline = 'top'; x.fillStyle = '#111111';
-    for await (const g of new CanvasSink(track, { width: w, height: h, fit: 'fill', poolSize: 1 }).canvasesAtTimestamps(order.map((o) => o.t))) { const { t, i } = order[k++], px = (i % cols) * (w + 6), py = Math.floor(i / cols) * (h + 28); x.fillText(`${t.toFixed(2)}s`, px, py + 4); if (g) x.drawImage(g.canvas, px, py + 24); }
-    return await c.convertToBlob({ type: 'image/jpeg', quality: 0.82 });
-  } finally { input.dispose(); }
-}
 export async function study(f: File, r: Run) {
   const input = openInput(f), seen: Look[] = []; let dur = 0, w = 0, h = 0, end = 0;
   try {
@@ -41,10 +32,10 @@ export async function study(f: File, r: Run) {
   try { const b = await decodeAudio(f, 0, end); if (b) { const a = mono(b), d = describe(loudness(a, 11025)); sound = { ...findBeats(a, 11025), pauses: d.voice ? d.pauses.length : 0, silent: !d.levels }; } } catch { /* The picture is enough to learn from. */ }
   stop(r); r.note('Choosing frames');
   const edges = [0, ...cuts, end], mids = edges.slice(1).map((t, i) => (t + edges[i]) / 2), some = (l: number[], n: number) => (l.length <= n ? l : Array.from({ length: n }, (_, i) => l[Math.floor(((i + 0.5) * l.length) / n)])), last = Math.max(0, end - 0.05), tall = h > w;
-  const across = mids.length >= 12 ? some(mids, 18) : Array.from({ length: 18 }, (_, i) => ((i + 0.5) * end) / 18), max = await images(), sheets: { what: string; image: Blob }[] = [];
-  if (max > 0) sheets.push({ what: 'frames from the whole video in order, to see the kinds of shots, text and colour', image: await frames(f, across, 6, tall) });
-  if (max > 1) sheets.push({ what: 'the opening, frame by frame, to see how it starts and how text and camera move', image: await frames(f, Array.from({ length: 12 }, (_, i) => Math.min(last, i * 0.25)), 6, tall) });
-  if (max > 2 && cuts.length) { stop(r); sheets.push({ what: 'one row for each of some cuts, from just before to just after, to see which transition is used', image: await frames(f, some(cuts, 6).flatMap((t) => [-0.16, -0.06, 0.02, 0.1, 0.2].map((d) => Math.min(last, Math.max(0, t + d)))), 5, tall) }); }
+  const max = await images(), sheets: { what: string; image: Blob }[] = [], g = grid(w, h), pages = max > 3 ? Math.min(3, max - 2) : 1, whole = max ? planFrames(end, Math.round(Math.min(pages * g.per, Math.max(18, end * 2.5))), mids) : [];
+  for (let k = 0; k < whole.length; k += g.per) { stop(r); sheets.push({ what: `the whole video in order${whole.length > g.per ? `, part ${k / g.per + 1}` : ''}, to follow the shots, movement, text and colour`, image: await frameSheet(f, whole.slice(k, k + g.per), g.cols, g.w) }); }
+  if (max > 1) sheets.push({ what: 'the opening, frame by frame, to see how it starts and how text and camera move', image: await frameSheet(f, Array.from({ length: 12 }, (_, i) => Math.min(last, i * 0.25)), 6, tall ? 168 : 272) });
+  if (max > 2 && cuts.length) { stop(r); sheets.push({ what: 'one row for each of some cuts, from just before to just after, to see which transition is used', image: await frameSheet(f, some(cuts, 6).flatMap((t) => [-0.16, -0.06, 0.02, 0.1, 0.2].map((d) => Math.min(last, Math.max(0, t + d)))), 5, tall ? 168 : 272) }); }
   return { facts: facts(dur, end, `${w}x${h}`, seen, cuts, flashes, sound), cuts, sheets };
 }
 const str = (v: unknown, n: number) => (typeof v === 'string' ? v.trim().slice(0, n) : '');

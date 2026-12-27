@@ -81,6 +81,7 @@ sounds: {"mediaId":"song1","start":0,"in":0,"dur":20,"volume":0.9,"role":"music|
 grade: {"contrast":1,"saturation":1,"brightness":1}
 captions: subtitles of the speech. Return this part only if the person asked for captions or wants them changed, and only if a file has speech. They are made from the speech and follow the cuts by themselves, so never write the speech again as text layers. Style fields: {"show":true,"font":"","size":0.09,"y":0.72,"color":"#rrggbb","active":"#rrggbb" (word being spoken),"outline":"#rrggbb" or null,"box":"#rrggbb" or null,"upper":true,"words":1-8 at a time,"pop":true}`;
 const TASTE = `How to make it good:
+- Choose shots from the notes on what is seen in each clip. Build on stretches valued 4 and 5, leave out 1, start just before the action and end just after it, and set focusX and focusY to the subject.
 - Open on the strongest moment. The first second decides whether people stay.
 - With a song, put cuts on its beats. Use the beat times given, choose "in" of the song so its drop lands on the key moment, and remember that beat times are in song time, so timeline time = beat - in + start.
 - Vary the rhythm: hold a shot before a drop, then cut fast after it. Use speed changes for a reason.
@@ -93,8 +94,8 @@ const TASTE = `How to make it good:
 - Use a file only for what it really shows. If a moment has no footage, do not cover it with an unrelated clip: draw it. For football that means a brief for a tactical board seen from above, with the pitch, both teams as numbered dots, the pass or shot as a moving line and the ball following it, using only facts in the request or answers.`;
 const HEAR = `You cannot hear the files. The app listened for you and wrote down the speech, the loudness and the pauses, all in file time. Speech recognition is weak, so read past misheard words, and never say you listened yourself.`;
 const speech = (m: Project['media'][number]) => (m.sound?.levels ? `, loudness every ${m.sound.step} s from 0 silent to 9 loudest: ${m.sound.levels}, loudest at ${m.sound.loud.join(', ') || 'no clear peak'} s, pauses: ${m.sound.pauses.map(([a, b]) => `${a}-${b}`).join(' ') || 'none'}` : m.sound ? ', the sound is silent' : '') + (m.words && !m.words.length ? ', no speech recognised' : m.words?.length ? `, speech with start times: ${m.words.slice(0, 900).map((w) => `${w.start.toFixed(1)} ${w.text}`).join(' | ')}` : '');
-const inventory = (p: Project) => p.media.map((m) => {
-  if (m.kind !== 'audio') return `- ${m.id} (${m.kind}) "${m.name}" ${m.width}x${m.height}${m.kind === 'video' ? `, ${m.duration.toFixed(2)} s, sound: ${m.hasAudio ? 'yes' : 'no'}, most movement at ${m.moments?.join(', ') || 'unknown'} s` : ''}${speech(m)}`;
+export const inventory = (p: Project) => p.media.map((m) => {
+  if (m.kind !== 'audio') return `- ${m.id} (${m.kind}) "${m.name}" ${m.width}x${m.height}${m.kind === 'video' ? `, ${m.duration.toFixed(2)} s, sound: ${m.hasAudio ? 'yes' : 'no'}, most movement at ${m.moments?.join(', ') || 'unknown'} s` : ''}${speech(m)}${m.scenes?.length ? `\n  Seen in it, as from-to, value 1-5, subject at x,y:\n${m.scenes.map((s) => `  ${s.from}-${s.to} [${s.good}] (${s.x},${s.y}) ${s.what}`).join('\n')}` : ''}`;
   return `- ${m.id} (audio) "${m.name}" ${m.duration.toFixed(2)} s, ${m.bpm || 'unknown'} bpm, drops at ${m.drops?.join(', ') || 'none found'} s, beats: ${(m.beats ?? []).slice(0, 320).map((b) => b.toFixed(2)).join(' ') || 'none found'}${speech(m)}`;
 }).join('\n') || '- No files. Build everything from backgrounds, text and motion graphics.';
 
