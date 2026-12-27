@@ -5,6 +5,7 @@ import { ANIMS, FONTS, SFX, TRANSITIONS, type MotionLayer, type Project } from '
 import type { Skill } from '../skills/store';
 import { broken, keyOf } from '../motion/client';
 import { stills } from '../render/stills';
+import { tidyEdges } from '../render/edges';
 import { ask, askJson, AskError, images, type ModelId } from './claude';
 
 export interface Ref { title: string; url: string; why: string }
@@ -82,15 +83,17 @@ grade: {"contrast":1,"saturation":1,"brightness":1}
 captions: subtitles of the speech. Return this part only if the person asked for captions or wants them changed, and only if a file has speech. They are made from the speech and follow the cuts by themselves, so never write the speech again as text layers. Style fields: {"show":true,"font":"","size":0.09,"y":0.72,"color":"#rrggbb","active":"#rrggbb" (word being spoken),"outline":"#rrggbb" or null,"box":"#rrggbb" or null,"upper":true,"words":1-8 at a time,"pop":true}`;
 const TASTE = `How to make it good:
 - Choose shots from the notes on what is seen in each clip. Build on stretches valued 4 and 5, leave out 1, start just before the action and end just after it, and set focusX and focusY to the subject.
-- Open on the strongest moment. The first second decides whether people stay.
+- Open on the strongest moment, at full brightness from the very first frame. The first second decides whether people stay. No fade in from black and no black ending unless the person asked for it, so the video loops cleanly.
 - With a song, put cuts on its beats. Use the beat times given, choose "in" of the song so its drop lands on the key moment, and remember that beat times are in song time, so timeline time = beat - in + start.
 - Vary the rhythm: hold a shot before a drop, then cut fast after it. Use speed changes for a reason.
 - Most cuts are plain. Use a transition or shake only where the music or action hits.
-- If someone speaks in a clip, that speech leads the edit: keep volume up, start and end shots in the pauses and never inside a word, keep sentences whole and in an order that makes sense, cut dead air and repeated takes, and put graphics and sounds on the words they belong to. Keep music low under it.
+- If someone speaks in a clip, that speech leads the edit: keep volume up, start and end shots in the pauses and never inside a word, keep sentences whole and in an order that makes sense, cut dead air and repeated takes, and put graphics and sounds on the words they belong to. The app makes quiet speech louder and lowers the music under it by itself, so give speech volume 1 and leave the music as it is.
 - Loud peaks are often the shout, laugh, hit or goal. Compare them with the frames and the words.
 - Sound design sells the edit: a whoosh into a move, a boom or impact on the drop, a riser before it. Two or three per ten seconds at most, never over speech.
 - Few words on screen, large, inside the middle 80% of the frame. One or two fonts. Solid colours, no gradients.
 - Never show the same stretch of a clip twice unless it is a deliberate replay.
+- Never put text, captions or graphics over a face. Use the subject position in the notes and place words in the clear area above or below it.
+- Do not hold one still picture for more than about 1.5 s while the music is at its loudest. Cut, or use another part of it.
 - Use a file only for what it really shows. If a moment has no footage, do not cover it with an unrelated clip: draw it. For football that means a brief for a tactical board seen from above, with the pitch, both teams as numbered dots, the pass or shot as a moving line and the ball following it, using only facts in the request or answers.`;
 const HEAR = `You cannot hear the files. The app listened for you and wrote down the speech, the loudness and the pauses, all in file time. Speech recognition is weak, so read past misheard words, and never say you listened yourself.`;
 const speech = (m: Project['media'][number]) => (m.sound?.levels ? `, loudness every ${m.sound.step} s from 0 silent to 9 loudest: ${m.sound.levels}, loudest at ${m.sound.loud.join(', ') || 'no clear peak'} s, pauses: ${m.sound.pauses.map(([a, b]) => `${a}-${b}`).join(' ') || 'none'}` : m.sound ? ', the sound is silent' : '') + (m.words && !m.words.length ? ', no speech recognised' : m.words?.length ? `, speech with start times: ${m.words.slice(0, 900).map((w) => `${w.start.toFixed(1)} ${w.text}`).join(' | ')}` : '');
@@ -106,7 +109,7 @@ kit.prog(t, a, b, ease) goes 0 to 1 between times a and b. Eases: kit.ease.out, 
 kit.font(name, px, weight) returns a font string. kit.fit(ctx, text, maxWidth, px, name) sets the largest font up to px that fits and returns its size. Fonts: ${FONTS.join(', ')}.
 3D: const {scene, camera} = kit.stage() gives a lit scene, camera at z 12 with a 32 degree view. Build meshes in setup, move them in draw, then call kit.render3D(ctx).
 const ph = kit.phone((x, w, h, t) => {...paint the screen on a 540 x 1130 2D canvas...}, "#2a2b2e") makes a detailed 3D phone 6 units tall in the scene. Move ph.group, and call ph.update(t) before kit.render3D(ctx).
-Aim for the finish of a studio title sequence: strong hierarchy, overlapping timing with eased starts and settles, an exit in the last 0.3 s, solid colours, no gradients, no glow, no purple. Keep it fast: under 300 shapes a frame.`;
+Aim for the finish of a studio title sequence: strong hierarchy, overlapping timing with eased starts and settles, an exit in the last 0.3 s, solid colours, no gradients, no glow, no purple. Never cover the frame with black to fade in or out unless the brief says so. Keep it fast: under 300 shapes a frame.`;
 function readCode(text: string) { const f = [...text.matchAll(/```(?:js|javascript)?\s*([\s\S]*?)```/g)].map((m) => m[1]).sort((a, b) => b.length - a.length)[0]; return (f ?? text).trim(); }
 
 /** Writes one motion graphic, runs it, shows Claude the frames and lets it correct itself once. */
@@ -143,13 +146,15 @@ export async function build(p: Project, f: Flow, files: Files, r: Run) {
   const plan = await askJson(`You are an excellent video editor. Make the finished edit as a timeline.\n${about(p, f)}\n${decided(f)}\n\n${HEAR}\nFiles:\n${inventory(p)}\n${sheets.length ? 'The images show six frames of each clip, labelled with the clip id and time.\n' : ''}\n${SCHEMA}\n\n${TASTE}\n\nReply with only JSON: {"name":"short title","shots":[],"layers":[],"sounds":[],"grade":{},"captions":{},"note":"two sentences telling the person what you made"}\n${LANG}`, { model: f.model, signal: r.signal, images: sheets, effort: 'high' });
   let { project, failed } = await realise(p, plan, f, r), note = str(plan.note, 600);
   if (!duration(project)) throw new AskError('invalid_json', 'Claude sent an empty timeline. Try again');
+  // A dark opening loses people and a black ending breaks the loop, unless that was the wish.
+  const faded = /fade|karar(arak|ma|s|t)|black (screen|start|end|intro|outro)|siyah ekran/i.test([p.prompt, f.skill?.rules, ...Object.values(f.answers)].join(' ')), tidy = async () => { if (faded) return 0; try { const t = await tidyEdges(project, files); project = t.project; return t.dark; } catch (e) { console.warn(e); return 0; } };
+  r.note?.('Checking the result'); const dark = await tidy();
   if (max) {
-    r.note?.('Checking the result');
-    const total = duration(project), starts = shotStarts(project.shots), marks = [...new Set([...starts.map((s, i) => s + project.shots[i].dur * 0.5), ...project.layers.map((l) => l.start + l.dur * 0.5)])].filter((t) => t < total).sort((a, b) => a - b), pick = marks.length > 18 ? Array.from({ length: 18 }, (_, i) => marks[Math.floor((i * marks.length) / 18)]) : marks;
+    const total = duration(project), starts = shotStarts(project.shots), some = (all: number[]) => { const m = [...new Set(all)].filter((t) => t < total).sort((a, b) => a - b); return m.length > 18 ? Array.from({ length: 18 }, (_, i) => m[Math.floor((i * m.length) / 18)]) : m; }, words = some(project.layers.map((l) => l.start + l.dur * 0.5)), cuts = some(starts.map((s, i) => s + project.shots[i].dur * 0.5)), both = max > 1 ? [cuts, words].filter((x) => x.length) : [some([...cuts, ...words])];
     try {
-      const { sheet } = await stills(project, pick, files);
-      const fix = await askJson(`You are checking your own edit before the person sees it.\n${about(p, f)}\n${decided(f)}\n\n${HEAR}\nFiles:\n${inventory(p)}\n\n${SCHEMA}\n\nThe timeline now:\n${compact(project)}\n\nThe image shows finished frames with their times. Look for subjects cropped out (change focusX, focusY or zoom), text that is unreadable, covered or clashing, empty or black frames, and repeated moments. Fix only real problems.\n\nReply with only JSON. {"ok":true} if it is good. Otherwise return the full corrected list for each part that changes, keeping the id of everything you keep: {"shots":[],"layers":[]}`, { model: f.model, signal: r.signal, images: [sheet] });
-      if (fix.ok !== true) { const again = await realise(project, fix, f, r); if (duration(again.project) > total * 0.5) project = again.project; }
+      const checks: Blob[] = []; for (const t of both) checks.push((await stills(project, t, files)).sheet);
+      const fix = await askJson(`You are checking your own edit before the person sees it.\n${about(p, f)}\n${decided(f)}\n\n${HEAR}\nFiles:\n${inventory(p)}\n\n${SCHEMA}\n\nThe timeline now:\n${compact(project)}\n\nThe images show finished frames with their times${both.length > 1 ? ': first the middle of each shot, then each text and graphic while it is on screen' : ''}. ${dark ? `The video opens dark for the first ${dark} s. Make its first frame bright: use a brighter shot or remove what darkens it. ` : ''}Look at every frame with words: if they cover any part of a face, move them with x and y to a clear area. Look for subjects cropped out (change focusX, focusY or zoom), text that is unreadable, covered or clashing, empty or black frames, and repeated moments. Fix only real problems.\n\nReply with only JSON. {"ok":true} if it is good. Otherwise return the full corrected list for each part that changes, keeping the id of everything you keep: {"shots":[],"layers":[]}`, { model: f.model, signal: r.signal, images: checks });
+      if (fix.ok !== true) { const again = await realise(project, fix, f, r); if (duration(again.project) > total * 0.5) { project = again.project; await tidy(); } }
     } catch (e) { if (r.signal.aborted) throw e; /* The first cut is still good to use. */ }
   }
   if (failed.length) note += `\nCould not draw: ${failed.join(', ')}.`;

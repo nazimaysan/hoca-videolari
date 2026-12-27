@@ -1,12 +1,27 @@
-import { decodeAudio } from '../project/media';
+import { decodeAudio, mono } from '../project/media';
 import { duration, shotStarts } from '../project/ops';
-import type { Project } from '../project/types';
+import type { Media, Project } from '../project/types';
 
 export const RATE = 48000;
 const cache = new Map<string, Promise<AudioBuffer | null>>();
 const cached = (k: string, fn: () => Promise<AudioBuffer | null>) => { let v = cache.get(k); if (!v) { if (cache.size > 40) cache.delete(cache.keys().next().value!); v = fn().catch(() => null); cache.set(k, v); } return v; };
 /** Changes only when something you can hear changes. */
-export const mixKey = (p: Project) => JSON.stringify([p.id, p.sounds, p.shots.map((s) => [s.mediaId, s.volume ? [s.in, s.speed, s.volume] : 0, s.dur])]);
+export const mixKey = (p: Project) => JSON.stringify([p.id, p.sounds, p.shots.map((s) => [s.mediaId, s.volume ? [s.in, s.speed, s.volume] : 0, s.dur]), p.media.map((m) => [m.words?.length, m.words?.[0]?.start, m.words?.at(-1)?.end])]);
+
+/** Stretches of speech inside a piece of a file, in seconds from the start of that piece. Close words join up. */
+export function spoken(words: Media['words'], from: number, to: number): [number, number][] {
+  const all: [number, number][] = [];
+  for (const w of words ?? []) { const a = Math.max(from, w.start) - from, b = Math.min(to, w.end) - from; if (b - a < 0.05) continue; const l = all.at(-1); if (l && a - l[1] < 0.5) l[1] = Math.max(l[1], b); else all.push([a, b]); }
+  return all;
+}
+/** How much to turn a voice up or down so every speaker is heard equally well. */
+export function speechGain(a: Float32Array, rate: number, ranges: [number, number][], target = 0.18) {
+  const n = Math.max(1, Math.round(rate * 0.05)), loud: number[] = [];
+  for (const [from, to] of ranges) for (let i = Math.floor(from * rate); i + n <= Math.min(a.length, to * rate); i += n) { let s = 0; for (let j = i; j < i + n; j++) s += a[j] * a[j]; loud.push(s / n); }
+  // The gaps between syllables would make a voice look quieter than it is.
+  const top = loud.sort((x, y) => y - x).slice(0, Math.ceil(loud.length * 0.6)), rms = Math.sqrt(top.reduce((x, y) => x + y, 0) / (top.length || 1));
+  return rms < 0.001 ? 1 : Math.min(12, Math.max(0.5, target / rms));
+}
 
 /** Look-ahead limiter: catches peaks before they clip instead of squashing the whole song. */
 export function limit(ch: Float32Array[], ceiling = 0.89, rate = RATE) {
@@ -35,12 +50,16 @@ export async function buildMix(p: Project, file: (id: string) => Blob | undefine
     ...p.sounds.map(async (s) => {
       if (s.start >= total) return;
       const b = s.mediaId ? await media(s.mediaId, s.in, s.in + s.dur) : await cached(`sfx/${s.sfx}`, async () => ac.decodeAudioData(await (await fetch(new URL(`sfx/${s.sfx}.mp3`, document.baseURI))).arrayBuffer()));
-      if (s.role === 'voice') speech.push([s.start, s.start + s.dur]);
-      add(b, s.start, Math.min(s.dur, b?.duration ?? 0), s.volume, s.role === 'music' ? music : rest, 1, s.role === 'music' ? 0.5 : 0.03);
+      let vol = s.volume;
+      if (s.role === 'voice' && b) { speech.push([s.start, s.start + s.dur]); const said = spoken(p.media.find((m) => m.id === s.mediaId)?.words, s.in, s.in + s.dur); vol *= speechGain(mono(b, 8000), 8000, said.length ? said : [[0, b.duration]]); }
+      add(b, s.start, Math.min(s.dur, b?.duration ?? 0), vol, s.role === 'music' ? music : rest, 1, s.role === 'music' ? 0.5 : 0.03);
     }),
     ...p.shots.map(async (s, i) => {
-      if (!s.volume || !s.mediaId || !p.media.find((m) => m.id === s.mediaId)?.hasAudio) return;
-      add(await media(s.mediaId, s.in, s.in + s.dur * s.speed), starts[i], s.dur, s.volume, rest, s.speed);
+      const m = p.media.find((x) => x.id === s.mediaId); if (!s.volume || !s.mediaId || !m?.hasAudio) return;
+      const b = await media(s.mediaId, s.in, s.in + s.dur * s.speed), said = b && s.volume >= 0.4 ? spoken(m.words, s.in, s.in + s.dur * s.speed) : [];
+      // Words in a clip count as speech too: they are brought up and the music makes room.
+      for (const [x, y] of said) speech.push([starts[i] + x / s.speed, starts[i] + y / s.speed]);
+      add(b, starts[i], s.dur, s.volume * (b && said.length ? speechGain(mono(b, 8000), 8000, said) : 1), rest, s.speed);
     }),
   ]);
   if (!any) return null;
