@@ -9,6 +9,7 @@ import { Player } from '../render/player';
 import type { Session } from './App';
 import { Choice, clock, Files, Sheet, Slide, Working } from './bits';
 import { hear } from '../audio/hear';
+import { useSkills } from '../skills/store';
 import { CaptionPanel } from './CaptionPanel';
 import { Timeline } from './Timeline';
 
@@ -104,7 +105,7 @@ function Look({ p, set }: { p: Project; set: Session['setProject'] }) {
   return <><h3>Format</h3><Choice label="Format" value={ratio} options={Object.keys(SIZES) as Ratio[]} onChange={(r) => set({ ...p, width: SIZES[r][0], height: SIZES[r][1] })} /><h3>Colour</h3><Slide label="Contrast" value={g.contrast} min={0.5} max={2} onChange={(contrast) => grade({ contrast }, 'c')} /><Slide label="Saturation" value={g.saturation} min={0} max={2} onChange={(saturation) => grade({ saturation }, 's')} /><Slide label="Brightness" value={g.brightness} min={0.5} max={1.5} onChange={(brightness) => grade({ brightness }, 'b')} /></>;
 }
 function Ask({ s, at, onDone }: { s: Session; at: () => number; onDone: () => void }) {
-  const { flow } = s.doc, [text, setText] = useState(''), [busy, setBusy] = useState(''), [error, setError] = useState(''), ctl = useRef<AbortController | null>(null), end = useRef<HTMLDivElement>(null), now = useRef(s); now.current = s;
+  const { list: skills } = useSkills(), { flow } = s.doc, [text, setText] = useState(''), [busy, setBusy] = useState(''), [error, setError] = useState(''), ctl = useRef<AbortController | null>(null), end = useRef<HTMLDivElement>(null), now = useRef(s); now.current = s;
   useEffect(() => () => ctl.current?.abort(), []); useEffect(() => { end.current?.scrollIntoView({ block: 'nearest' }); }, [flow.chat.length, busy]);
   const send = async () => {
     const q = text.trim(); if (!q || busy) return; const c = (ctl.current = new AbortController()), note = (n: string) => { if (!c.signal.aborted) setBusy(n); }; let before = s.doc.project; setText(''); setError(''); setBusy('Starting'); s.setFlow({ chat: [...flow.chat, { who: 'you', text: q }] });
@@ -112,6 +113,7 @@ function Ask({ s, at, onDone }: { s: Session; at: () => number; onDone: () => vo
   };
   return <div className="ask"><div className="chat">{!flow.chat.length && <p className="lead">Say what to change. For example: make the intro faster, or add a score bar when the goal goes in.</p>}{flow.chat.map((m, k) => <p key={k} className={m.who}>{m.text}</p>)}{busy && <Working text={busy} onStop={() => { ctl.current?.abort(); setBusy(''); }} />}{error && <p className="error" role="alert">{error}</p>}<div ref={end} /></div>
     <form onSubmit={(e) => { e.preventDefault(); void send(); }}><textarea rows={2} aria-label="What to change" placeholder="What should change?" value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && desktopKeys()) { e.preventDefault(); void send(); } }} /><button className="icon solid" aria-label="Send" disabled={!text.trim() || !!busy}><ArrowUp /></button></form>
+    {!!(skills.length || flow.skill) && <label className="field"><span>Edit skill</span><select value={flow.skill?.id ?? ''} onChange={(e) => s.setFlow({ skill: skills.find((x) => x.id === e.target.value) ?? null })}><option value="">None</option>{flow.skill && !skills.some((x) => x.id === flow.skill!.id) && <option value={flow.skill.id}>{flow.skill.name}</option>}{skills.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select></label>}
     <Choice label="Model" value={flow.model} options={MODELS.map((m) => ({ value: m.id, name: m.name }))} onChange={(model) => s.setFlow({ model })} />{answeredBy() && !MODELS.some((m) => m.id === flow.model && m.name === answeredBy()) && <small>The last answer came from {answeredBy()}</small>}</div>;
 }
 const desktopKeys = () => matchMedia('(hover: hover) and (pointer: fine)').matches;

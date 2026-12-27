@@ -8,6 +8,8 @@ import type { Media, Project } from '../project/types';
 import { Editor } from './Editor';
 import { FlowPages } from './FlowPages';
 import { Home } from './Home';
+import { SkillPage } from './SkillPage';
+import type { Skill } from '../skills/store';
 
 export type Doc = Saved<Flow>;
 export interface Session {
@@ -24,7 +26,7 @@ const LAST = 'firstcut-open';
 const remember = (id: string | null) => { try { if (id) sessionStorage.setItem(LAST, id); else sessionStorage.removeItem(LAST); } catch { /* storage is off */ } };
 
 export function App() {
-  const [saved, setSaved] = useState<Doc[] | null>(null), [doc, setDoc] = useState<Doc | null>(null), [past, setPast] = useState<Project[]>([]), [future, setFuture] = useState<Project[]>([]), [saveError, setSaveError] = useState('');
+  const [saved, setSaved] = useState<Doc[] | null>(null), [doc, setDoc] = useState<Doc | null>(null), [past, setPast] = useState<Project[]>([]), [future, setFuture] = useState<Project[]>([]), [saveError, setSaveError] = useState(''), [teach, setTeach] = useState<{ skill: Skill | null } | null>(null);
   const files = useRef(new Map<string, Blob>()), cur = useRef<Doc | null>(null), label = useRef({ name: '', at: 0 }), timer = useRef(0);
   cur.current = doc;
   const refresh = useCallback(() => allProjects<Flow>().then((l) => setSaved(l.sort((a, b) => b.project.updated - a.project.updated)), () => { setSaved([]); setSaveError('This browser is not saving projects. Export before you close the page'); }), []);
@@ -32,11 +34,12 @@ export function App() {
   const open = useCallback(async (d: Doc) => { files.current = new Map(); await Promise.all(d.project.media.map(async (m) => { const f = await loadFile(d.id, m.id).catch(() => undefined); if (f) files.current.set(m.id, f); })); setPast([]); setFuture([]); setDoc(d); remember(d.id); }, []);
   useEffect(() => { void refresh(); let id: string | null = null; try { id = sessionStorage.getItem(LAST); } catch { /* storage is off */ } if (id) void allProjects<Flow>().then((l) => { const d = l.find((x) => x.id === id); if (d) void open(d); }).catch(() => undefined); }, [refresh, open]);
 
-  const create = async (o: { prompt: string; ratio: Ratio; kind: string; model: ModelId; manual?: boolean }) => {
-    const p = newProject(o.prompt, o.ratio), d: Doc = { id: p.id, project: p, flow: { stage: o.manual ? 'edit' : 'refs', model: o.model, kind: o.kind, refs: [], style: null, questions: [], answers: {}, songs: [], clips: [], chat: [] } };
+  const create = async (o: { prompt: string; ratio: Ratio; kind: string; model: ModelId; manual?: boolean; skill: Skill | null }) => {
+    const p = newProject(o.prompt, o.ratio), d: Doc = { id: p.id, project: p, flow: { stage: o.manual ? 'edit' : o.skill ? 'questions' : 'refs', skill: o.skill, model: o.model, kind: o.kind, refs: [], style: null, questions: [], answers: {}, songs: [], clips: [], chat: [] } };
     await saveProject(d).catch(() => setSaveError('This browser is not saving projects. Export before you close the page')); await open(d);
   };
-  if (!doc) return <Home saved={saved} error={saveError} onCreate={create} onOpen={open} onDelete={async (id) => { await deleteProject(id); await refresh(); }} />;
+  if (!doc && teach) return <SkillPage skill={teach.skill} onClose={() => setTeach(null)} />;
+  if (!doc) return <Home onTeach={(skill) => setTeach({ skill })} saved={saved} error={saveError} onCreate={create} onOpen={open} onDelete={async (id) => { await deleteProject(id); await refresh(); }} />;
 
   const setProject = (p: Project, name = '') => {
     const d = cur.current!, now = Date.now(), join = name && label.current.name === name && now - label.current.at < 1500; label.current = { name, at: now };

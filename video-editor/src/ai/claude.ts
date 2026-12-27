@@ -1,8 +1,10 @@
+import type { Db, User } from '../skills/store';
+
 /** The part of the Claude page runtime this app uses. */
 interface Opts { model?: string; modelTier?: string; effort?: string; webSearch?: boolean; images?: Blob[]; signal?: AbortSignal; cache?: boolean; onText?: (u: { text: string }) => void }
 interface Sample { (input: string, o?: Opts): Promise<{ text: string; truncated: boolean; modelApplied?: string; modelTierApplied?: string }>; limits(): Promise<{ images?: { maxCount: number }; webSearch?: object }> }
 interface Downloads { save(r: { filename: string; data: Blob }): Promise<unknown> }
-declare global { interface Window { claude?: { use(n: 'sample'): Promise<Sample | null>; use(n: 'downloads'): Promise<Downloads | null> } } }
+declare global { interface Window { claude?: { use(n: 'sample'): Promise<Sample | null>; use(n: 'downloads'): Promise<Downloads | null>; use(n: 'db'): Promise<Db | null>; use(n: 'user'): Promise<User | null> } } }
 
 export const MODELS = [{ id: 'claude-opus-5-6', name: 'Opus 5.6', tier: 'complex', note: 'Best edits, slower' }, { id: 'claude-sonnet-5-6', name: 'Sonnet 5.6', tier: 'default', note: 'Faster, uses less of your limit' }] as const;
 export type ModelId = (typeof MODELS)[number]['id'];

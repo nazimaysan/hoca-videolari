@@ -2,6 +2,7 @@ import { md5 } from './md5';
 import { applyPlan, duration, list, shotStarts, uid } from '../project/ops';
 import { contactSheets } from '../project/media';
 import { ANIMS, FONTS, SFX, TRANSITIONS, type MotionLayer, type Project } from '../project/types';
+import type { Skill } from '../skills/store';
 import { broken, keyOf } from '../motion/client';
 import { stills } from '../render/stills';
 import { ask, askJson, AskError, images, type ModelId } from './claude';
@@ -11,7 +12,7 @@ export interface Style { summary: string; pace: string; transitions: string; tex
 export interface Question { id: string; question: string; options: string[] }
 export interface Find { title: string; by: string; url: string; source: string; free: boolean; why: string; page?: string; at?: string; checked?: boolean }
 export type Stage = 'refs' | 'questions' | 'finds' | 'files' | 'build' | 'edit';
-export interface Flow { stage: Stage; model: ModelId; kind: string; refs: Ref[]; style: Style | null; questions: Question[]; answers: Record<string, string>; songs: Find[]; clips: Find[]; chat: { who: 'you' | 'claude'; text: string }[] }
+export interface Flow { stage: Stage; model: ModelId; kind: string; refs: Ref[]; style: Style | null; questions: Question[]; answers: Record<string, string>; songs: Find[]; clips: Find[]; chat: { who: 'you' | 'claude'; text: string }[]; skill?: Skill | null }
 type Files = (id: string) => Blob | undefined;
 type Run = { signal: AbortSignal; note?: (s: string) => void };
 
@@ -19,7 +20,7 @@ const str = (v: unknown, n = 400) => (typeof v === 'string' ? v.trim().slice(0, 
 const link = (v: unknown) => { try { const u = new URL(str(v, 2000)); return /^https?:$/.test(u.protocol) ? u.href : ''; } catch { return ''; } };
 const LANG = 'Write every sentence the person will read in the language of their request.';
 const about = (p: Project, f: Flow) => `The request: """${p.prompt}"""\nKind of video: ${f.kind || 'not said'}\nFormat: ${p.width} x ${p.height}, ${p.fps} fps`;
-const decided = (f: Flow) => [f.style ? `Approved style, taken from references:\n${JSON.stringify(f.style)}` : '', Object.keys(f.answers).length ? `The person's answers:\n${f.questions.map((q) => `- ${q.question} ${f.answers[q.id] || 'You decide'}`).join('\n')}` : ''].filter(Boolean).join('\n\n');
+const decided = (f: Flow) => [f.skill?.rules ? `The person's own edit skill, "${f.skill.name}". This is how they want their videos edited, so follow every rule that fits this footage. It wins over your own taste and over any references. The request and their answers win over it:\n${f.skill.rules}${f.skill.facts ? `\nMeasured in the example it was learned from:\n${f.skill.facts}` : ''}` : '', f.style ? `Approved style, taken from references:\n${JSON.stringify(f.style)}` : '', Object.keys(f.answers).length ? `The person's answers:\n${f.questions.map((q) => `- ${q.question} ${f.answers[q.id] || 'You decide'}`).join('\n')}` : ''].filter(Boolean).join('\n\n');
 
 export async function findRefs(p: Project, f: Flow, r: Run, avoid: Ref[] = []) {
   const j = await askJson(`You are a video editor researching a job before starting it.\n${about(p, f)}\n\nSearch the web for 3 to 5 edits or videos close to this request, and for what editors say makes that kind of edit work: cut rhythm, speed ramps, transitions, text, colour, sound design. Prefer specific videos, breakdowns and tutorials over general articles.${avoid.length ? ` The person rejected these, so find different ones: ${avoid.map((x) => x.url).join(', ')}` : ''}\nYou read pages about these videos and cannot watch them. Describe only what the pages support, and never invent a link.\n${LANG}\n\nReply with only this JSON:\n{"references":[{"title":"","url":"","why":"one sentence on what to take from it"}],"style":{"summary":"two sentences","pace":"average shot length and where it changes","transitions":"","text":"","colour":"","sound":""}}`, { model: f.model, webSearch: true, signal: r.signal });
@@ -28,7 +29,7 @@ export async function findRefs(p: Project, f: Flow, r: Run, avoid: Ref[] = []) {
   return { refs, style: { summary: str(s.summary), pace: str(s.pace), transitions: str(s.transitions), text: str(s.text), colour: str(s.colour), sound: str(s.sound) } };
 }
 export async function makeQuestions(p: Project, f: Flow, r: Run) {
-  const j = await askJson(`You are a video editor about to start a job.\n${about(p, f)}\n${decided(f)}\n\nAsk the 3 to 5 questions whose answers would change the edit most, such as length, mood, the song, names and text on screen, or which moment matters. Do not ask what the request already says. Give each 2 to 4 short options. Put your recommendation first.\n${LANG}\n\nReply with only this JSON:\n{"questions":[{"question":"","options":["",""]}]}`, { model: f.model, signal: r.signal, effort: 'low' });
+  const j = await askJson(`You are a video editor about to start a job.\n${about(p, f)}\n${decided(f)}\n\nAsk the 3 to 5 questions whose answers would change the edit most, such as length, mood, the song, names and text on screen, or which moment matters. Do not ask what the request or the edit skill already says. Give each 2 to 4 short options. Put your recommendation first.\n${LANG}\n\nReply with only this JSON:\n{"questions":[{"question":"","options":["",""]}]}`, { model: f.model, signal: r.signal, effort: 'low' });
   const q = list(j.questions).map((x, i) => ({ id: `q${i}`, question: str(x.question, 200), options: (Array.isArray(x.options) ? x.options : []).map((o) => str(o, 80)).filter(Boolean).slice(0, 4) })).filter((x) => x.question).slice(0, 5);
   if (!q.length) throw new AskError('invalid_json', 'No questions came back. Try again'); return q;
 }
