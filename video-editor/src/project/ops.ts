@@ -1,4 +1,5 @@
-import { ANIMS, FONTS, SFX, TEMPLATES, TRANSITIONS } from './types';
+import { clipTime } from './speed';
+import { ANIMS, EFFECTS, FONTS, RAMPS, SFX, TEMPLATES, TRANSITIONS } from './types';
 import type { Captions, Layer, Media, Project, Shot, Sound } from './types';
 
 export const uid = () => Math.random().toString(36).slice(2, 10);
@@ -48,6 +49,7 @@ export function cleanShot(v: unknown, media: Media[]): Shot {
     id: typeof r.id === 'string' && r.id ? r.id : uid(), mediaId: m?.id ?? null, bg: hex(r.bg, '#111111'), in: start, dur, speed,
     zoomFrom: num(r.zoomFrom, 1, 1, 3), zoomTo: num(r.zoomTo, 1, 1, 3), focusX: num(r.focusX, 0.5, 0, 1), focusY: num(r.focusY, 0.5, 0, 1),
     shake: num(r.shake, 0, 0, 1), transition: oneOf(r.transition, TRANSITIONS, 'cut'), volume: num(r.volume, 0, 0, 2),
+    ramp: m?.kind === 'video' ? oneOf(r.ramp, RAMPS, 'none') : 'none', effect: oneOf(r.effect, EFFECTS, 'none'),
   };
 }
 export function cleanLayer(v: unknown): Layer | null {
@@ -115,7 +117,9 @@ export function split(p: Project, t: number): Project {
   if (a < MIN || b < MIN) return p;
   const s = hit.shot, zoom = s.zoomFrom + (s.zoomTo - s.zoomFrom) * (a / s.dur);
   const shots = [...p.shots];
-  shots.splice(hit.i, 1, { ...s, dur: a, zoomTo: zoom }, { ...s, id: uid(), in: s.in + a * s.speed, dur: b, zoomFrom: zoom, transition: 'cut' });
+  // Each half of a ramped shot keeps the part of the clip it showed, at a steady speed.
+  const used = clipTime(s, a), all = s.dur * s.speed;
+  shots.splice(hit.i, 1, { ...s, dur: a, speed: used / a, ramp: 'none', zoomTo: zoom }, { ...s, id: uid(), in: s.in + used, dur: b, speed: (all - used) / b, ramp: 'none', zoomFrom: zoom, transition: 'cut' });
   return { ...p, shots };
 }
 export function patchItem(p: Project, id: string, patch: object): Project {

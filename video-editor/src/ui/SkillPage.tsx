@@ -7,7 +7,7 @@ import { deleteSkill, saveSkill, useSkills, type Skill } from '../skills/store';
 import { Choice, Files, Working } from './bits';
 
 export function SkillPage({ skill, onClose }: { skill: Skill | null; onClose: () => void }) {
-  const [s, setS] = useState<Skill | null>(skill), [busy, setBusy] = useState(''), [error, setError] = useState(''), [asking, setAsking] = useState(false), [model, setModel] = useState<ModelId>(MODELS[0].id), ctl = useRef<AbortController | null>(null), dirty = useRef(false), { synced } = useSkills();
+  const [s, setS] = useState<Skill | null>(skill), [busy, setBusy] = useState(''), [error, setError] = useState(''), [asking, setAsking] = useState(false), [model, setModel] = useState<ModelId>(MODELS[0].id), ctl = useRef<AbortController | null>(null), dirty = useRef(!!skill && !skill.updated), { synced } = useSkills();
   useEffect(() => { scrollTo(0, 0); return () => ctl.current?.abort(); }, []);
   const edit = (o: Partial<Skill>) => { dirty.current = true; setS((x) => ({ ...(x ?? { id: `skill-${uid()}`, name: '', summary: '', rules: '', facts: '', from: '', updated: 0 }), ...o })); };
   const store = async (x: Skill) => { await saveSkill({ ...x, name: x.name.trim(), updated: Date.now() }); dirty.current = false; };
@@ -32,8 +32,8 @@ export function SkillPage({ skill, onClose }: { skill: Skill | null; onClose: ()
         <p className="lead">Claude follows these when you choose this skill. Change anything you do not agree with.</p>
         {s.facts && <><h2>Measured in the last video</h2><ul className="measured">{s.facts.split('\n').map((x) => <li key={x}>{x}</li>)}</ul></>}
         {picker(s.facts ? 'Learn from another video' : 'Learn from a video', true)}
-        {!synced && skill && <p className="lead">This skill is kept on this device for now.</p>}
-        {skill && (asking ? <button className="button danger wide" autoFocus onBlur={() => setAsking(false)} onClick={() => deleteSkill(s.id).then(() => { dirty.current = false; onClose(); }, (e: Error) => setError(e.message))}>Delete for good</button> : <button className="button quiet wide" onClick={() => setAsking(true)}>Delete skill</button>)}</>}
+        {!synced && !!skill?.updated && <p className="lead">This skill is kept on this device for now.</p>}
+        {!!skill?.updated && (asking ? <button className="button danger wide" autoFocus onBlur={() => setAsking(false)} onClick={() => deleteSkill(s.id).then(() => { dirty.current = false; onClose(); }, (e: Error) => setError(e.message))}>Delete for good</button> : <button className="button quiet wide" onClick={() => setAsking(true)}>Delete skill</button>)}</>}
     </main>
     {s && !busy && <footer><button className="button" onClick={() => void done()}>Done</button></footer>}
   </div>;

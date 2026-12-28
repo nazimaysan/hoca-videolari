@@ -2,6 +2,7 @@ import { AudioBufferSource, BufferTarget, canEncodeVideo, CanvasSource, getFirst
 import { buildMix } from '../audio/mix';
 import { duration, shotAt, shotStarts } from '../project/ops';
 import { openInput } from '../project/media';
+import { clipTime } from '../project/speed';
 import type { Project } from '../project/types';
 import { motionFrame } from '../motion/client';
 import { drawFrame, type Picture } from '../render/frame';
@@ -34,7 +35,7 @@ export async function exportVideo(p: Project, file: (id: string) => Blob | undef
         if (m && blob && m.kind === 'video') {
           if (shot !== hit.i) {
             await close(); let input = inputs.get(m.id); if (!input) inputs.set(m.id, (input = openInput(blob)));
-            const list: number[] = []; for (let g = f; (g + 0.5) / p.fps < starts[hit.i] + s.dur && g < frames; g++) list.push(Math.min(m.duration - 0.001, s.in + ((g + 0.5) / p.fps - starts[hit.i]) * s.speed));
+            const list: number[] = []; for (let g = f; (g + 0.5) / p.fps < starts[hit.i] + s.dur && g < frames; g++) list.push(Math.min(m.duration - 0.001, s.in + clipTime(s, (g + 0.5) / p.fps - starts[hit.i])));
             const track = await input.getPrimaryVideoTrack(); samples = track ? new VideoSampleSink(track).samplesAtTimestamps(list) : null;
           }
           const n = await samples?.next(); if (n && !n.done && n.value) { current?.close(); current = n.value; }

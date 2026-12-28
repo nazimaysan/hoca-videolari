@@ -1,10 +1,12 @@
 import { md5 } from './md5';
 import { applyPlan, duration, list, shotStarts, uid } from '../project/ops';
 import { contactSheets } from '../project/media';
-import { ANIMS, FONTS, SFX, TRANSITIONS, type MotionLayer, type Project } from '../project/types';
+import { ANIMS, FONTS, SFX, EFFECTS, RAMPS, TRANSITIONS, type MotionLayer, type Project } from '../project/types';
+import { isRecipe } from '../skills/recipes';
 import type { Skill } from '../skills/store';
 import { broken, keyOf } from '../motion/client';
 import { stills } from '../render/stills';
+import { snapCuts } from '../project/beat';
 import { tidyEdges } from '../render/edges';
 import { ask, askJson, AskError, images, type ModelId } from './claude';
 
@@ -21,7 +23,7 @@ const str = (v: unknown, n = 400) => (typeof v === 'string' ? v.trim().slice(0, 
 const link = (v: unknown) => { try { const u = new URL(str(v, 2000)); return /^https?:$/.test(u.protocol) ? u.href : ''; } catch { return ''; } };
 const LANG = 'Write every sentence the person will read in the language of their request.';
 const about = (p: Project, f: Flow) => `The request: """${p.prompt}"""\nKind of video: ${f.kind || 'not said'}\nFormat: ${p.width} x ${p.height}, ${p.fps} fps`;
-const decided = (f: Flow) => [f.skill?.rules ? `The person's own edit skill, "${f.skill.name}". This is how they want their videos edited, so follow every rule that fits this footage. It wins over your own taste and over any references. The request and their answers win over it:\n${f.skill.rules}${f.skill.facts ? `\nMeasured in the example it was learned from:\n${f.skill.facts}` : ''}` : '', f.style ? `Approved style, taken from references:\n${JSON.stringify(f.style)}` : '', Object.keys(f.answers).length ? `The person's answers:\n${f.questions.map((q) => `- ${q.question} ${f.answers[q.id] || 'You decide'}`).join('\n')}` : ''].filter(Boolean).join('\n\n');
+const decided = (f: Flow) => [f.skill?.rules ? `${isRecipe(f.skill.id) ? 'The edit recipe the person chose' : "The person's own edit skill"}, "${f.skill.name}". This is how they want their videos edited, so follow every rule that fits this footage. It wins over your own taste and over any references. The request and their answers win over it:\n${f.skill.rules}${f.skill.facts ? `\nMeasured in the example it was learned from:\n${f.skill.facts}` : ''}` : '', f.style ? `Approved style, taken from references:\n${JSON.stringify(f.style)}` : '', Object.keys(f.answers).length ? `The person's answers:\n${f.questions.map((q) => `- ${q.question} ${f.answers[q.id] || 'You decide'}`).join('\n')}` : ''].filter(Boolean).join('\n\n');
 
 export async function findRefs(p: Project, f: Flow, r: Run, avoid: Ref[] = []) {
   const j = await askJson(`You are a video editor researching a job before starting it.\n${about(p, f)}\n\nSearch the web for 3 to 5 edits or videos close to this request, and for what editors say makes that kind of edit work: cut rhythm, speed ramps, transitions, text, colour, sound design. Prefer specific videos, breakdowns and tutorials over general articles.${avoid.length ? ` The person rejected these, so find different ones: ${avoid.map((x) => x.url).join(', ')}` : ''}\nYou read pages about these videos and cannot watch them. Describe only what the pages support, and never invent a link.\n${LANG}\n\nReply with only this JSON:\n{"references":[{"title":"","url":"","why":"one sentence on what to take from it"}],"style":{"summary":"two sentences","pace":"average shot length and where it changes","transitions":"","text":"","colour":"","sound":""}}`, { model: f.model, webSearch: true, signal: r.signal });
@@ -70,7 +72,8 @@ export async function findMedia(p: Project, f: Flow, r: Run) {
 
 const SCHEMA = `The timeline is JSON. Times are seconds.
 shots: the picture, played back to back in order. Total length of the video is the sum of their dur.
-  {"mediaId":"clip1" or null for a plain background,"bg":"#rrggbb","in":start time in the clip,"dur":length on the timeline,"speed":0.2-4,"zoomFrom":1-3,"zoomTo":1-3,"focusX":0-1,"focusY":0-1 (the point to keep in frame when the clip is cropped),"shake":0-1,"transition":one of ${TRANSITIONS.join('|')} (how this shot arrives),"volume":0-2 (sound of the clip itself)}
+  {"mediaId":"clip1" or null for a plain background,"bg":"#rrggbb","in":start time in the clip,"dur":length on the timeline,"speed":0.2-4,"zoomFrom":1-3,"zoomTo":1-3,"focusX":0-1,"focusY":0-1 (the point to keep in frame when the clip is cropped),"shake":0-1,"transition":one of ${TRANSITIONS.join('|')} (how this shot arrives),"volume":0-2 (sound of the clip itself),"ramp":one of ${RAMPS.join('|')} (speed change inside a video shot; speed is then the average),"effect":one of ${EFFECTS.join('|')}}
+  pulse makes the picture jump on every beat of the music, mono is black and white, split pulls the colours apart, bars are cinema bars.
   A shot uses dur x speed seconds of its clip, so in + dur x speed must stay within the clip.
 layers: drawn over the picture, later ones on top.
   {"kind":"text","start":0,"dur":2,"text":"","font":one of ${FONTS.join('|')},"size":fraction of the short side, 0.06-0.2,"color":"#rrggbb","outline":"#rrggbb" or null,"x":0-1,"y":0-1,"anim":one of ${ANIMS.join('|')}}
@@ -86,7 +89,9 @@ const TASTE = `How to make it good:
 - Open on the strongest moment, at full brightness from the very first frame. The first second decides whether people stay. No fade in from black and no black ending unless the person asked for it, so the video loops cleanly.
 - With a song, put cuts on its beats. Use the beat times given, choose "in" of the song so its drop lands on the key moment, and remember that beat times are in song time, so timeline time = beat - in + start.
 - Vary the rhythm: hold a shot before a drop, then cut fast after it. Use speed changes for a reason.
-- Most cuts are plain. Use a transition or shake only where the music or action hits.
+- The app moves cuts within 0.2 s of a beat exactly onto it, so aim close and do not worry about the last hundredth.
+- Speed ramps are the signature of modern edits: fast-slow to arrive on a pose or hit, fast-slow-fast to hang on one moment, slow-fast to launch into the drop. Give a ramped shot 0.8 s or more and a clip with clear movement, and never one with speech.
+- Most cuts are plain. Use a transition, effect or shake only where the music or action hits, and at most two kinds of each in one video, so it looks like one style.
 - If someone speaks in a clip, that speech leads the edit: keep volume up, start and end shots in the pauses and never inside a word, keep sentences whole and in an order that makes sense, cut dead air and repeated takes, and put graphics and sounds on the words they belong to. The app makes quiet speech louder and lowers the music under it by itself, so give speech volume 1 and leave the music as it is.
 - Loud peaks are often the shout, laugh, hit or goal. Compare them with the frames and the words.
 - Sound design sells the edit: a whoosh into a move, a boom or impact on the drop, a riser before it. Two or three per ten seconds at most, never over speech.
@@ -116,7 +121,7 @@ function readCode(text: string) { const f = [...text.matchAll(/```(?:js|javascri
 async function drawGraphic(p: Project, l: MotionLayer, brief: string, f: Flow, r: Run): Promise<MotionLayer> {
   const job = `${KIT}\n\nDraw this graphic for a ${p.width} x ${p.height} video. kit.dur is ${l.dur}.\nBrief: ${brief}\nThe video: ${p.prompt}\n`;
   let next: MotionLayer = { ...l, template: null, code: readCode(await ask(`${job}\nReply with only the code in one code block.`, { model: f.model, signal: r.signal })) };
-  const solo = (x: MotionLayer): Project => ({ ...p, shots: [{ id: 's', mediaId: null, bg: '#7d8286', in: 0, dur: x.dur, speed: 1, zoomFrom: 1, zoomTo: 1, focusX: 0.5, focusY: 0.5, shake: 0, transition: 'cut', volume: 0 }], layers: [{ ...x, start: 0 }], sounds: [] });
+  const solo = (x: MotionLayer): Project => ({ ...p, shots: [{ id: 's', mediaId: null, bg: '#7d8286', in: 0, dur: x.dur, speed: 1, zoomFrom: 1, zoomTo: 1, focusX: 0.5, focusY: 0.5, shake: 0, transition: 'cut', volume: 0, ramp: 'none', effect: 'none' }], layers: [{ ...x, start: 0 }], sounds: [] });
   const see = (x: MotionLayer) => stills(solo(x), [0.06, 0.2, 0.4, 0.6, 0.8, 0.96].map((k) => k * x.dur), () => undefined);
   const first = await see(next), max = await images();
   if (first.errors.length || max) {
@@ -147,7 +152,7 @@ export async function build(p: Project, f: Flow, files: Files, r: Run) {
   let { project, failed } = await realise(p, plan, f, r), note = str(plan.note, 600);
   if (!duration(project)) throw new AskError('invalid_json', 'Claude sent an empty timeline. Try again');
   // A dark opening loses people and a black ending breaks the loop, unless that was the wish.
-  const faded = /fade|karar(arak|ma|s|t)|black (screen|start|end|intro|outro)|siyah ekran/i.test([p.prompt, f.skill?.rules, ...Object.values(f.answers)].join(' ')), tidy = async () => { if (faded) return 0; try { const t = await tidyEdges(project, files); project = t.project; return t.dark; } catch (e) { console.warn(e); return 0; } };
+  const faded = /fade|karar(arak|ma|s|t)|black (screen|start|end|intro|outro)|siyah ekran/i.test([p.prompt, f.skill?.rules, ...Object.values(f.answers)].join(' ')), tidy = async () => { if (!/off.?beat/i.test(p.prompt)) project = snapCuts(project).project; if (faded) return 0; try { const t = await tidyEdges(project, files); project = t.project; return t.dark; } catch (e) { console.warn(e); return 0; } };
   r.note?.('Checking the result'); const dark = await tidy();
   if (max) {
     const total = duration(project), starts = shotStarts(project.shots), some = (all: number[]) => { const m = [...new Set(all)].filter((t) => t < total).sort((a, b) => a - b); return m.length > 18 ? Array.from({ length: 18 }, (_, i) => m[Math.floor((i * m.length) / 18)]) : m; }, words = some(project.layers.map((l) => l.start + l.dur * 0.5)), cuts = some(starts.map((s, i) => s + project.shots[i].dur * 0.5)), both = max > 1 ? [cuts, words].filter((x) => x.length) : [some([...cuts, ...words])];

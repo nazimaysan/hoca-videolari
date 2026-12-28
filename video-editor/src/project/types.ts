@@ -15,12 +15,17 @@ export interface Media {
   /** Claude's notes from watching the clip. */
   scenes?: Scene[];
 }
-export const TRANSITIONS = ['cut', 'fade', 'flash', 'whip', 'zoom'] as const;
-export const ANIMS = ['none', 'pop', 'rise', 'type', 'slam'] as const;
+export const TRANSITIONS = ['cut', 'fade', 'flash', 'whip', 'zoom', 'spin', 'slide', 'glitch'] as const;
+/** How the speed changes inside one shot. */
+export const RAMPS = ['none', 'fast-slow', 'slow-fast', 'fast-slow-fast'] as const;
+export const EFFECTS = ['none', 'pulse', 'mono', 'split', 'bars'] as const;
+export const ANIMS = ['none', 'pop', 'rise', 'type', 'slam', 'words', 'shake'] as const;
 export const FONTS = ['Inter', 'Anton', 'Bebas Neue', 'Montserrat', 'Poppins', 'Playfair Display'] as const;
 export const SFX = ['whoosh', 'whoosh-deep', 'impact', 'boom', 'riser', 'click', 'pop', 'notification', 'shutter', 'crowd', 'typing', 'glitch'] as const;
 export const TEMPLATES = ['phone', 'title', 'score', 'player', 'counter'] as const;
 export type Transition = (typeof TRANSITIONS)[number];
+export type Ramp = (typeof RAMPS)[number];
+export type Effect = (typeof EFFECTS)[number];
 export type Anim = (typeof ANIMS)[number];
 export type Font = (typeof FONTS)[number];
 export type Sfx = (typeof SFX)[number];
@@ -30,7 +35,7 @@ export type Template = (typeof TEMPLATES)[number];
 export interface Shot {
   id: string; mediaId: string | null; bg: string; in: number; dur: number; speed: number;
   zoomFrom: number; zoomTo: number; focusX: number; focusY: number; shake: number;
-  transition: Transition; volume: number;
+  transition: Transition; volume: number; ramp: Ramp; effect: Effect;
 }
 export interface TextLayer {
   id: string; kind: 'text'; start: number; dur: number; text: string; font: Font; size: number;

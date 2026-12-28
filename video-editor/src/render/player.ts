@@ -1,5 +1,6 @@
 import { buildMix, mixKey } from '../audio/mix';
 import { duration, shotAt, shotStarts } from '../project/ops';
+import { clipTime, speedAt } from '../project/speed';
 import type { MotionLayer, Project, Shot } from '../project/types';
 import { broken, keyOf, motionFrame } from '../motion/client';
 import { drawFrame, type Picture } from './frame';
@@ -10,7 +11,7 @@ type File = (id: string) => Blob | undefined;
 export class Player {
   t = 0; playing = false; onTime = (_: number) => {}; onState = () => {}; onBroken = (_l: MotionLayer, _why: string) => {};
   private p: Project; private ac: AudioContext | null = null; private node: AudioBufferSourceNode | null = null; private mix: { key: string; b: Promise<AudioBuffer | null> } | null = null;
-  private vids = new Map<string, { v: HTMLVideoElement; media: string }>(); private urls = new Map<string, string>(); private pics = new Map<string, ImageBitmap | null>();
+  private vids = new Map<string, { v: HTMLVideoElement; media: string; asked: number }>(); private urls = new Map<string, string>(); private pics = new Map<string, ImageBitmap | null>();
   private last = new Map<string, { b: ImageBitmap; t: number }>(); private busy = new Set<string>(); private raf = 0; private t0 = 0; private clock0 = 0; private dead = false; private run = 0; private told = new Set<string>();
   constructor(private canvas: HTMLCanvasElement, p: Project, private file: File) { this.p = p; void loadFonts().then(() => this.draw()); }
 
@@ -46,12 +47,12 @@ export class Player {
         if (old) this.vids.delete(old);
         const v = re?.v ?? Object.assign(document.createElement('video'), { muted: true, playsInline: true, preload: 'auto' });
         if (re?.media !== s.mediaId) { let u = this.urls.get(s.mediaId!); if (!u) { const f = this.file(s.mediaId!); if (!f) continue; u = URL.createObjectURL(f); this.urls.set(s.mediaId!, u); } v.src = u; }
-        v.onseeked = v.onloadeddata = () => { if (!this.playing) this.draw(false); };
-        e = { v, media: s.mediaId! }; this.vids.set(s.id, e);
+        v.onseeked = v.onloadeddata = () => { if (!this.playing) this.draw(); };
+        e = { v, media: s.mediaId!, asked: -1 }; this.vids.set(s.id, e);
       }
-      const now = s.id === hit.shot.id, i = this.p.shots.indexOf(s), at = s.in + (now ? Math.max(0, this.t - starts[i]) * s.speed : 0), { v } = e;
-      if (now && this.playing) { v.playbackRate = Math.min(4, Math.max(0.1, s.speed)); if (Math.abs(v.currentTime - at) > 0.22 * Math.max(1, s.speed) && !v.seeking) v.currentTime = at; if (v.paused) void v.play().catch(() => undefined); }
-      else { if (!v.paused) v.pause(); if (Math.abs(v.currentTime - at) > 0.02 && !v.seeking) v.currentTime = at; }
+      const now = s.id === hit.shot.id, i = this.p.shots.indexOf(s), into = now ? Math.max(0, this.t - starts[i]) : 0, at = s.in + clipTime(s, into), rate = speedAt(s, into), { v } = e;
+      if (now && this.playing) { e.asked = -1; v.playbackRate = Math.min(4, Math.max(0.1, rate)); if (Math.abs(v.currentTime - at) > 0.22 * Math.max(1, rate) && !v.seeking) v.currentTime = at; if (v.paused) void v.play().catch(() => undefined); }
+      else { if (!v.paused) v.pause(); if (!v.seeking && Math.abs(v.currentTime - at) > 0.02 && Math.abs(e.asked - at) > 0.001) v.currentTime = e.asked = at; }
     }
     return hit;
   }
@@ -70,5 +71,10 @@ export class Player {
     }
     return have?.b ?? null;
   };
-  draw(sync = true) { if (this.dead) return; if (sync) this.ready(); drawFrame(this.canvas.getContext('2d')!, this.p, this.t, { clip: this.clip, motion: this.motion }); }
+  draw(sync = true) {
+    if (this.dead) return; const hit = sync ? this.ready() : shotAt(this.p.shots, this.t), v = hit && this.vids.get(hit.shot.id)?.v;
+    // While a paused clip is still seeking, the last picture stays. Drawing now would flash black.
+    if (!this.playing && v?.seeking && v.readyState < 2 && !v.error) return;
+    drawFrame(this.canvas.getContext('2d')!, this.p, this.t, { clip: this.clip, motion: this.motion });
+  }
 }

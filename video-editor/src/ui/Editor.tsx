@@ -5,11 +5,13 @@ import { change } from '../ai/flow';
 import { watch } from '../ai/watch';
 import { exportVideo, type Result } from '../export/export';
 import { applyPlan, duration, maxDur, moveShot, patchItem, removeItem, SIZES, split, uid, type Ratio } from '../project/ops';
-import { ANIMS, FONTS, SFX, TEMPLATES, TRANSITIONS, type Layer, type Media, type Project, type Shot, type Sound, type Template } from '../project/types';
+import { beatsOf, snapCuts } from '../project/beat';
+import { ANIMS, EFFECTS, FONTS, RAMPS, SFX, TEMPLATES, TRANSITIONS, type Layer, type Media, type Project, type Shot, type Sound, type Template } from '../project/types';
 import { Player } from '../render/player';
 import type { Session } from './App';
 import { Choice, clock, Files, Sheet, Slide, Working } from './bits';
 import { hear } from '../audio/hear';
+import { RECIPES } from '../skills/recipes';
 import { useSkills } from '../skills/store';
 import { CaptionPanel } from './CaptionPanel';
 import { Timeline } from './Timeline';
@@ -22,6 +24,7 @@ const FIELDS: Record<Template, [string, string, string][]> = {
   player: [['name', 'Name', 'PLAYER NAME'], ['detail', 'Detail', 'Forward'], ['number', 'Number', '10'], ['accent', 'Colour', '#0f7a3d']],
   counter: [['from', 'From', '0'], ['to', 'To', '100'], ['suffix', 'After the number', ''], ['label', 'Label', 'goals'], ['color', 'Colour', ''], ['bg', 'Background', '']],
 };
+const RAMP: Record<Shot['ramp'], string> = { none: 'Steady', 'fast-slow': 'Fast to slow', 'slow-fast': 'Slow to fast', 'fast-slow-fast': 'Slow in the middle' }, EFFECT: Record<Shot['effect'], string> = { none: 'None', pulse: 'Beat pulse', mono: 'Black and white', split: 'Colour split', bars: 'Cinema bars' };
 const NAMES: Record<Template, string> = { phone: 'Phone opening', title: 'Big title', score: 'Score bar', player: 'Player card', counter: 'Counter' };
 const wide = () => matchMedia('(min-width: 1000px)').matches;
 
@@ -48,7 +51,7 @@ export function Editor({ s }: { s: Session }) {
     media: () => ['Media', <MediaPanel key="m" s={s} onAdd={addMedia} />],
     text: () => ['Text', <><p className="lead">The text starts at the playhead.</p><button className="button wide" onClick={() => addLayer({ kind: 'text', text: 'Your text', dur: 2, font: 'Anton', size: 0.13, y: 0.5, anim: 'pop', color: total ? '#ffffff' : '#111111' })}><Plus />Add text</button></>],
     graphic: () => ['Graphics', <><div className="grid">{TEMPLATES.map((k) => <button key={k} onClick={() => addLayer({ kind: 'motion', name: NAMES[k], template: k, dur: k === 'phone' ? 5 : 3, params: Object.fromEntries(FIELDS[k].map(([f, , v]) => [f, v])) })}>{NAMES[k]}</button>)}</div><p className="lead">For anything else, ask Claude and it will draw it in code.</p><button className="button quiet wide" onClick={() => setPanel(desktop ? '' : 'ask')}><MessageSquare />Ask Claude</button></>],
-    sound: () => ['Sound', <><h3>Effects</h3><div className="grid">{SFX.map((k) => <button key={k} onClick={() => { if (needShots()) return; const id = uid(); add({ sounds: [{ id, sfx: k, start: Math.min(t(), total - 0.1), volume: 0.6 }] }, id); }}>{k.replace('-', ' ')}</button>)}</div><h3>Music and voice</h3><MediaPanel s={s} onAdd={addMedia} only="audio" /></>],
+    sound: () => ['Sound', <><h3>Effects</h3><div className="grid">{SFX.map((k) => <button key={k} onClick={() => { if (needShots()) return; const id = uid(); add({ sounds: [{ id, sfx: k, start: Math.min(t(), total - 0.1), volume: 0.6 }] }, id); }}>{k.replace('-', ' ')}</button>)}</div>{p.shots.length > 1 && beatsOf(p).length > 3 && <><h3>Beat</h3><button className="button quiet wide" onClick={() => { const r = snapCuts(p); if (r.moved) set(r.project); setNotice(r.moved ? `${r.moved} ${r.moved === 1 ? 'cut' : 'cuts'} moved onto the beat` : 'Every cut near a beat is already on it'); }}><Music />Snap cuts to the beat</button></>}<h3>Music and voice</h3><MediaPanel s={s} onAdd={addMedia} only="audio" /></>],
     captions: () => ['Captions', <CaptionPanel key="c" s={s} seek={(n) => player?.seek(n)} />],
     ask: () => ['Ask Claude', <Ask key="a" s={s} at={t} onDone={() => setSel('')} />],
     look: () => ['Look', <Look key="l" p={p} set={set} />],
@@ -80,8 +83,8 @@ function ShotEdit({ x, p, patch, move }: { x: Shot; p: Project; patch: Patch; mo
   const m = p.media.find((k) => k.id === x.mediaId), i = p.shots.indexOf(x);
   return <><h3 className="cut">{m?.name ?? 'Background'}</h3><div className="only-wide pair"><button className="button quiet" disabled={!i} onClick={() => move(-1)}>Earlier</button><button className="button quiet" disabled={i === p.shots.length - 1} onClick={() => move(1)}>Later</button></div>
     <Slide label="Length" value={x.dur} min={0.1} max={Math.min(maxDur(x, p.media), Math.max(10, x.dur))} step={0.05} show={(v) => `${v.toFixed(2)} s`} onChange={(dur) => patch({ dur }, 'dur')} />
-    {m ? <>{m.kind === 'video' && <Slide label="Speed" value={x.speed} min={0.2} max={4} step={0.05} show={(v) => `${v.toFixed(2)}x`} onChange={(speed) => patch({ speed, dur: (x.dur * x.speed) / speed }, 'speed')} />}{m.hasAudio && <Slide label="Clip volume" value={x.volume} min={0} max={2} onChange={(volume) => patch({ volume }, 'vol')} />}
-      <Slide label="Zoom at start" value={x.zoomFrom} min={1} max={3} onChange={(zoomFrom) => patch({ zoomFrom }, 'zf')} /><Slide label="Zoom at end" value={x.zoomTo} min={1} max={3} onChange={(zoomTo) => patch({ zoomTo }, 'zt')} /><Slide label="Left to right" value={x.focusX} min={0} max={1} onChange={(focusX) => patch({ focusX }, 'fx')} /><Slide label="Top to bottom" value={x.focusY} min={0} max={1} onChange={(focusY) => patch({ focusY }, 'fy')} /><Slide label="Shake" value={x.shake} min={0} max={1} onChange={(shake) => patch({ shake }, 'sh')} /></> : <Colour label="Colour" value={x.bg} onChange={(bg) => patch({ bg }, 'bg')} />}
+    {m ? <>{m.kind === 'video' && <Slide label="Speed" value={x.speed} min={0.2} max={4} step={0.05} show={(v) => `${v.toFixed(2)}x`} onChange={(speed) => patch({ speed, dur: (x.dur * x.speed) / speed }, 'speed')} />}{m.kind === 'video' && <><h3>Speed ramp</h3><Choice label="Speed ramp" value={x.ramp ?? 'none'} options={RAMPS.map((v) => ({ value: v, name: RAMP[v] }))} onChange={(ramp) => patch({ ramp })} /></>}{m.hasAudio && <Slide label="Clip volume" value={x.volume} min={0} max={2} onChange={(volume) => patch({ volume }, 'vol')} />}
+      <Slide label="Zoom at start" value={x.zoomFrom} min={1} max={3} onChange={(zoomFrom) => patch({ zoomFrom }, 'zf')} /><Slide label="Zoom at end" value={x.zoomTo} min={1} max={3} onChange={(zoomTo) => patch({ zoomTo }, 'zt')} /><Slide label="Left to right" value={x.focusX} min={0} max={1} onChange={(focusX) => patch({ focusX }, 'fx')} /><Slide label="Top to bottom" value={x.focusY} min={0} max={1} onChange={(focusY) => patch({ focusY }, 'fy')} /><Slide label="Shake" value={x.shake} min={0} max={1} onChange={(shake) => patch({ shake }, 'sh')} /><h3>Effect</h3><Choice label="Effect" value={x.effect ?? 'none'} options={EFFECTS.map((v) => ({ value: v, name: EFFECT[v] }))} onChange={(effect) => patch({ effect })} />{x.effect === 'pulse' && !beatsOf(p).length && <p className="lead">Add music with a beat and the picture jumps with it.</p>}</> : <Colour label="Colour" value={x.bg} onChange={(bg) => patch({ bg }, 'bg')} />}
     {i > 0 && <><h3>Transition in</h3><Choice label="Transition in" value={x.transition} options={TRANSITIONS} onChange={(transition) => patch({ transition })} /></>}</>;
 }
 function LayerEdit({ x, patch }: { x: Layer; patch: Patch }) {
@@ -114,7 +117,7 @@ function Ask({ s, at, onDone }: { s: Session; at: () => number; onDone: () => vo
   };
   return <div className="ask"><div className="chat">{!flow.chat.length && <p className="lead">Say what to change. For example: make the intro faster, or add a score bar when the goal goes in.</p>}{flow.chat.map((m, k) => <p key={k} className={m.who}>{m.text}</p>)}{busy && <Working text={busy} onStop={() => { ctl.current?.abort(); setBusy(''); }} />}{error && <p className="error" role="alert">{error}</p>}<div ref={end} /></div>
     <form onSubmit={(e) => { e.preventDefault(); void send(); }}><textarea rows={2} aria-label="What to change" placeholder="What should change?" value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && desktopKeys()) { e.preventDefault(); void send(); } }} /><button className="icon solid" aria-label="Send" disabled={!text.trim() || !!busy}><ArrowUp /></button></form>
-    {!!(skills.length || flow.skill) && <label className="field"><span>Edit skill</span><select value={flow.skill?.id ?? ''} onChange={(e) => s.setFlow({ skill: skills.find((x) => x.id === e.target.value) ?? null })}><option value="">None</option>{flow.skill && !skills.some((x) => x.id === flow.skill!.id) && <option value={flow.skill.id}>{flow.skill.name}</option>}{skills.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select></label>}
+    {<label className="field"><span>Edit style</span><select value={flow.skill?.id ?? ''} onChange={(e) => s.setFlow({ skill: [...skills, ...RECIPES].find((x) => x.id === e.target.value) ?? null })}><option value="">None</option>{flow.skill && ![...skills, ...RECIPES].some((x) => x.id === flow.skill!.id) && <option value={flow.skill.id}>{flow.skill.name}</option>}{!!skills.length && <optgroup label="Your edit skills">{skills.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</optgroup>}<optgroup label="Edit recipes">{RECIPES.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</optgroup></select></label>}
     <Choice label="Model" value={flow.model} options={MODELS.map((m) => ({ value: m.id, name: m.name }))} onChange={(model) => s.setFlow({ model })} />{answeredBy() && !MODELS.some((m) => m.id === flow.model && m.name === answeredBy()) && <small>The last answer came from {answeredBy()}</small>}</div>;
 }
 const desktopKeys = () => matchMedia('(hover: hover) and (pointer: fine)').matches;

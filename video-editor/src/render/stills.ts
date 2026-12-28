@@ -1,6 +1,7 @@
 import { CanvasSink } from 'mediabunny';
 import { shotAt } from '../project/ops';
 import { openInput } from '../project/media';
+import { clipTime } from '../project/speed';
 import type { Project } from '../project/types';
 import { motionFrame } from '../motion/client';
 import { drawFrame, type Picture } from './frame';
@@ -12,7 +13,7 @@ export async function frameAt(p: Project, t: number, file: File, cw: number, err
   const ch = Math.round((cw * p.height) / p.width), hit = shotAt(p.shots, t), m = hit && p.media.find((k) => k.id === hit.shot.mediaId), f = m && file(m.id); let pic: Picture | null = null;
   if (hit && m && f) {
     if (m.kind === 'image') { const b = await createImageBitmap(f); pic = { image: b, w: b.width, h: b.height }; }
-    else { const input = openInput(f); try { const g = await new CanvasSink((await input.getPrimaryVideoTrack())!, { width: 480 }).getCanvas(Math.min(m.duration - 0.01, hit.shot.in + (t - hit.start) * hit.shot.speed)); if (g) pic = { image: g.canvas, w: g.canvas.width, h: g.canvas.height }; } finally { input.dispose(); } }
+    else { const input = openInput(f); try { const g = await new CanvasSink((await input.getPrimaryVideoTrack())!, { width: 480 }).getCanvas(Math.min(m.duration - 0.01, hit.shot.in + clipTime(hit.shot, t - hit.start))); if (g) pic = { image: g.canvas, w: g.canvas.width, h: g.canvas.height }; } finally { input.dispose(); } }
   }
   const motion = new Map<string, ImageBitmap>();
   for (const l of p.layers) if (l.kind === 'motion' && t >= l.start && t < l.start + l.dur) await motionFrame(l, t - l.start, p.width, p.height, cw / p.width).then((b) => motion.set(l.id, b), (e: Error) => errors.add(`${l.name}: ${e.message}`));

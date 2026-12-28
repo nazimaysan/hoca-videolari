@@ -1,12 +1,13 @@
 import { decodeAudio, mono } from '../project/media';
 import { duration, shotStarts } from '../project/ops';
+import { shotTime, speedAt } from '../project/speed';
 import type { Media, Project } from '../project/types';
 
 export const RATE = 48000;
 const cache = new Map<string, Promise<AudioBuffer | null>>();
 const cached = (k: string, fn: () => Promise<AudioBuffer | null>) => { let v = cache.get(k); if (!v) { if (cache.size > 40) cache.delete(cache.keys().next().value!); v = fn().catch(() => null); cache.set(k, v); } return v; };
 /** Changes only when something you can hear changes. */
-export const mixKey = (p: Project) => JSON.stringify([p.id, p.sounds, p.shots.map((s) => [s.mediaId, s.volume ? [s.in, s.speed, s.volume] : 0, s.dur]), p.media.map((m) => [m.words?.length, m.words?.[0]?.start, m.words?.at(-1)?.end])]);
+export const mixKey = (p: Project) => JSON.stringify([p.id, p.sounds, p.shots.map((s) => [s.mediaId, s.volume ? [s.in, s.speed, s.volume, s.ramp] : 0, s.dur]), p.media.map((m) => [m.words?.length, m.words?.[0]?.start, m.words?.at(-1)?.end])]);
 
 /** Stretches of speech inside a piece of a file, in seconds from the start of that piece. Close words join up. */
 export function spoken(words: Media['words'], from: number, to: number): [number, number][] {
@@ -39,9 +40,9 @@ export async function buildMix(p: Project, file: (id: string) => Blob | undefine
   const total = duration(p); if (!total) return null;
   const ac = new OfflineAudioContext(2, Math.ceil(total * RATE), RATE), music = ac.createGain(), rest = ac.createGain(); music.connect(ac.destination); rest.connect(ac.destination);
   const speech: [number, number][] = []; let any = false;
-  const add = (b: AudioBuffer | null, start: number, dur: number, vol: number, to: AudioNode, speed = 1, fade = 0.012) => {
+  const add = (b: AudioBuffer | null, start: number, dur: number, vol: number, to: AudioNode, speed: number | Float32Array = 1, fade = 0.012) => {
     if (!b || dur <= 0) return; any = true;
-    const s = ac.createBufferSource(), g = ac.createGain(), end = Math.min(total, start + dur); s.buffer = b; s.playbackRate.value = speed; s.connect(g).connect(to);
+    const s = ac.createBufferSource(), g = ac.createGain(), end = Math.min(total, start + dur); s.buffer = b; if (typeof speed === 'number') s.playbackRate.value = speed; else s.playbackRate.setValueCurveAtTime(speed, start, Math.max(0.02, end - start - 0.001)); s.connect(g).connect(to);
     g.gain.setValueAtTime(0, start); g.gain.linearRampToValueAtTime(vol, start + 0.008); g.gain.setValueAtTime(vol, Math.max(start + 0.008, end - fade)); g.gain.linearRampToValueAtTime(0, end); s.start(start); s.stop(end);
   };
   const media = (id: string, a: number, b: number) => cached(`${p.id}/${id}/${a.toFixed(3)}/${b.toFixed(3)}`, async () => { const f = file(id); return f ? decodeAudio(f, a, b) : null; });
@@ -58,8 +59,8 @@ export async function buildMix(p: Project, file: (id: string) => Blob | undefine
       const m = p.media.find((x) => x.id === s.mediaId); if (!s.volume || !s.mediaId || !m?.hasAudio) return;
       const b = await media(s.mediaId, s.in, s.in + s.dur * s.speed), said = b && s.volume >= 0.4 ? spoken(m.words, s.in, s.in + s.dur * s.speed) : [];
       // Words in a clip count as speech too: they are brought up and the music makes room.
-      for (const [x, y] of said) speech.push([starts[i] + x / s.speed, starts[i] + y / s.speed]);
-      add(b, starts[i], s.dur, s.volume * (b && said.length ? speechGain(mono(b, 8000), 8000, said) : 1), rest, s.speed);
+      for (const [x, y] of said) speech.push([starts[i] + shotTime(s, x), starts[i] + shotTime(s, y)]);
+      add(b, starts[i], s.dur, s.volume * (b && said.length ? speechGain(mono(b, 8000), 8000, said) : 1), rest, s.ramp === 'none' ? s.speed : Float32Array.from({ length: 48 }, (_, k) => speedAt(s, (k / 47) * s.dur)));
     }),
   ]);
   if (!any) return null;

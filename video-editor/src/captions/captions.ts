@@ -1,4 +1,5 @@
 import { shotStarts } from '../project/ops';
+import { shotTime } from '../project/speed';
 import type { Captions, Project, Word } from '../project/types';
 
 export interface Spoken extends Word { media: string; i: number }
@@ -12,11 +13,11 @@ export function heard(p: Project) {
 /** Words live with their clip, so captions follow every cut, move and speed change. */
 export function spoken(p: Project): Spoken[] {
   const starts = shotStarts(p.shots), out: Spoken[] = [];
-  const add = (media: string | null, from: number, len: number, at: number, speed: number) => {
-    p.media.find((m) => m.id === media)?.words?.forEach((w, i) => { const mid = (w.start + w.end) / 2; if (mid < from || mid >= from + len) return; out.push({ text: w.text, media: media!, i, start: at + Math.max(0, w.start - from) / speed, end: at + (Math.min(from + len, w.end) - from) / speed }); });
+  const add = (media: string | null, from: number, len: number, at: number, when: (clip: number) => number) => {
+    p.media.find((m) => m.id === media)?.words?.forEach((w, i) => { const mid = (w.start + w.end) / 2; if (mid < from || mid >= from + len) return; out.push({ text: w.text, media: media!, i, start: at + when(Math.max(0, w.start - from)), end: at + when(Math.min(from + len, w.end) - from) }); });
   };
-  p.shots.forEach((s, k) => { if (s.volume > 0) add(s.mediaId, s.in, s.dur * s.speed, starts[k], s.speed); });
-  p.sounds.forEach((s) => { if (s.role !== 'sfx' && s.volume > 0) add(s.mediaId, s.in, s.dur, s.start, 1); });
+  p.shots.forEach((s, k) => { if (s.volume > 0) add(s.mediaId, s.in, s.dur * s.speed, starts[k], (c) => shotTime(s, c)); });
+  p.sounds.forEach((s) => { if (s.role !== 'sfx' && s.volume > 0) add(s.mediaId, s.in, s.dur, s.start, (c) => c); });
   return out.sort((a, b) => a.start - b.start);
 }
 export function group(words: Spoken[], max: number): Page[] {

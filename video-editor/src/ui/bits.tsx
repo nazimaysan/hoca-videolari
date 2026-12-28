@@ -1,3 +1,4 @@
+import { uid } from '../project/ops';
 import { skipWatching } from '../ai/watch';
 import { skipListening } from '../audio/hear';
 import { useEffect, useRef, type ReactNode } from 'react';
@@ -21,3 +22,5 @@ export function Files({ onFiles, children, className = 'button', accept = 'video
 export function Working({ text, onStop }: { text: string; onStop: () => void }) {
   return <div className="working" role="status"><i /><div><b>{text}</b><span>Keep this screen open. It can take a few minutes</span></div><div className="pair">{/^(Listening|Loading the speech|Watching your clips)/.test(text) && <button className="button quiet" onClick={() => { skipListening(); skipWatching(); }}>Skip</button>}<button className="button quiet" onClick={onStop}>Stop</button></div></div>;
 }
+
+export const uidSkill = () => `skill-${uid()}`;
