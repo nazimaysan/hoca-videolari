@@ -7,10 +7,10 @@ enum View { ROOM, BENCH, OPEN }
 const CAMERAS: Array[Array] = [
 	[Vector3(3.3, 4.9, 6.6), Vector3(-0.1, 1.12, -0.45), 46.4],
 	[Vector3(0.75, 2.95, 1.75), Vector3(0.13, 1.10, -0.60), 48.5],
-	[Vector3(1.40, 4.45, 2.45), Vector3(0.16, 1.52, -0.66), 47.0],
+	[Vector3(1.40, 4.60, 2.70), Vector3(0.16, 1.60, -0.66), 48.5],
 ]
-## Parçaların açılınca yükseleceği mesafe ve sırası (0 = en son çıkan / ilk takılan).
-const LIFT := {"chip": [0.20, 0], "memory": [0.12, 1], "cooler": [0.42, 2], "shroud": [0.76, 3], "fan": [0.96, 4]}
+## Açılınca: yükselme, takılma sırası (0 = ilk takılan), geriye kayma.
+const LIFT := {"chip": [0.20, 0, 0.0], "memory": [0.09, 1, 0.0], "cooler": [0.46, 2, 0.34], "shroud": [0.78, 3, 0.46], "fan": [0.99, 4, 0.46]}
 
 @onready var camera: Camera3D = $Camera
 @onready var gpu: Node3D = $Gpu
@@ -80,7 +80,7 @@ func _lift_of(part: Node3D) -> Array:
 	for key: String in LIFT:
 		if String(part.name).begins_with(key) or (key == "memory" and String(part.name).begins_with("mem")):
 			return LIFT[key]
-	return [0.0, 0]
+	return [0.0, 0, 0.0]
 
 
 func _on_view_pressed() -> void:
@@ -138,7 +138,7 @@ func _set_open(open: bool) -> void:
 	for part: Node3D in _home:
 		var lift := _lift_of(part)
 		var order: int = lift[1]
-		var goal := _home[part] + Vector3.UP * (float(lift[0]) if open else 0.0)
+		var goal := _home[part] + (Vector3(0.0, lift[0], -float(lift[2])) if open else Vector3.ZERO)
 		if open:
 			_parts.tween_property(part, "position", goal, 0.65).set_delay((4 - order) * 0.11) \
 				.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
