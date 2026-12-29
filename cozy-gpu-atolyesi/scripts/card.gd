@@ -205,11 +205,28 @@ func load_design() -> void:
 	set_shell(int(Game.design["shell"]))
 	set_fan_color(clampi(int(Game.design["fan_color"]), 0, Game.COLORS.size() - 1))
 	set_card_name(str(Game.design["name"]))
+	for kind: String in ["memory", "cooler", "shell"]:
+		set_part(kind, 0)
 	set_chip(Game.chip)
 
 
 func set_chip(tier: int) -> void:
-	var chip := parts["chip"] as MeshInstance3D
-	var material := chip.mesh.surface_get_material(0).duplicate() as BaseMaterial3D
-	material.albedo_color = Game.CHIPS[tier]["tint"]
-	chip.material_override = material
+	_tint("chip", Game.CHIPS[tier]["tint"])
+
+
+## Normal modda her parçanın türü dışarıdan da belli olur.
+func set_part(kind: String, tier: int) -> void:
+	match kind:
+		"chip", "memory", "cooler":
+			_tint({"chip": "chip", "memory": "mem", "cooler": "cooler"}[kind], Sim.PARTS[kind][tier]["tint"])
+		"shell":
+			_paint.set_shader_parameter("pattern", tier)
+
+
+func _tint(prefix: String, color: Color) -> void:
+	for id: String in parts:
+		if id.begins_with(prefix):
+			var mesh := parts[id] as MeshInstance3D
+			var material := mesh.mesh.surface_get_material(0).duplicate() as BaseMaterial3D
+			material.albedo_color = color
+			mesh.material_override = material

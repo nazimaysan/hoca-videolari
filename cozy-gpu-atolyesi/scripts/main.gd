@@ -1,7 +1,7 @@
 extends Node3D
 ## Sahnenin yöneticisi: kamera, dokunma, yapım akışı, mekân, sesler.
 
-enum View { ROOM, BENCH, OPEN, BUILD, FINISH, ROBOT }
+enum View { ROOM, BENCH, OPEN, BUILD, FINISH, ROBOT, DEPOT, MENU }
 
 ## Kamera: konum, hedef, yatay görüş açısı (derece). Işık bu açılara göre işlendi.
 const CAMERAS: Array[Array] = [
@@ -11,6 +11,8 @@ const CAMERAS: Array[Array] = [
 	[Vector3(0.42, 3.60, 1.78), Vector3(0.12, 0.98, -0.17), 50.0],
 	[Vector3(0.62, 3.10, 1.45), Vector3(0.13, 1.10, -0.56), 47.0],
 	[Vector3(2.95, 2.25, 1.55), Vector3(2.85, 1.42, -1.42), 42.0],
+	[Vector3(45.6, 6.2, 5.2), Vector3(42.95, 0.35, -1.75), 48.5],
+	[Vector3(3.5, 4.6, 6.9), Vector3(0.2, 1.55, -0.45), 46.4],
 ]
 ## Odadaki eşyaların zemindeki yumuşak gölgesi: x, y, z ve genişlik, derinlik.
 const KITTEN_SHIFT := Vector3(0.22, 0.0, -1.02)
@@ -27,6 +29,8 @@ const SHADOWS := {
 @onready var builder: Builder = $Builder
 @onready var robot: Robot = $Robot
 @onready var ui: Ui = $Ui/Root
+@onready var depot: Depot = $Depot
+@onready var normal: Normal = $Normal
 @onready var cat: Node3D = $Bench/cat_001
 @onready var decor: Node3D = $Decor
 @onready var shadow: MeshInstance3D = $GpuShadow
@@ -57,6 +61,10 @@ func _ready() -> void:
 	_make_shadows()
 	_make_bulbs()
 	card.tray.visible = false
+	depot.setup()
+	normal.setup(self)
+	depot.picked_up.connect(sound.bind("Clip"))
+	depot.put_down.connect(func(ok: bool) -> void: sound("Snap" if ok else "Drop"))
 	builder.step_changed.connect(_on_step)
 	builder.finished.connect(_on_finished)
 	builder.snapped_in.connect(func() -> void: _play($Sounds/Snap))
@@ -74,7 +82,7 @@ func _ready() -> void:
 	apply_sound()
 	load_room()
 	_refresh_decor()
-	go(View.ROOM, 0.0)
+	go(View.MENU, 0.0)
 
 
 func _process(delta: float) -> void:
@@ -100,9 +108,10 @@ func go_back() -> void:
 	if ui.sheet_open():
 		if ui.sheet_closable():
 			ui.close_sheet()
-	elif view == View.ROOM:
-		Game.save_game()
+	elif view == View.MENU:
 		get_tree().quit()
+	elif view == View.ROOM:
+		open_menu()
 	elif view == View.BUILD or view == View.FINISH:
 		cancel_build()
 	else:
@@ -122,6 +131,15 @@ func _unhandled_input(event: InputEvent) -> void:
 				builder.release(tap.position)
 		elif motion and motion.button_mask & MOUSE_BUTTON_MASK_LEFT:
 			builder.drag(motion.position)
+		return
+	if view == View.DEPOT:
+		if tap and tap.button_index == MOUSE_BUTTON_LEFT:
+			if tap.pressed:
+				depot.press(tap.position)
+			else:
+				depot.release()
+		elif motion and motion.button_mask & MOUSE_BUTTON_MASK_LEFT:
+			depot.drag(motion.position)
 		return
 	if tap == null or not tap.pressed or tap.button_index != MOUSE_BUTTON_LEFT:
 		return
@@ -159,8 +177,19 @@ func _hit(node: Node3D, at: Vector2) -> bool:
 # --- görünümler -------------------------------------------------------------
 
 func go(next: View, time := 1.1) -> void:
+	# Depo başka bir odadır; oraya kamera uçmaz, ekran kararıp açılır.
+	if time > 0.0 and (view == View.DEPOT) != (next == View.DEPOT):
+		if view == View.DEPOT:
+			normal.leave_depot()
+		ui.fade(go.bind(next, 0.0))
+		return
 	var was_open := view == View.OPEN
 	view = next
+	depot.visible = view == View.DEPOT
+	ui.hide_menu()
+	ui.hide_picker()
+	ui.hide_test()
+	ui.set_status(normal.status() if Game.normal() and view in [View.ROOM, View.BENCH] else "")
 	if was_open != (view == View.OPEN):
 		_set_open(view == View.OPEN)
 	ui.say("")
@@ -172,17 +201,48 @@ func go(next: View, time := 1.1) -> void:
 	_move_camera(view, time)
 	if view == View.ROBOT:
 		talk()
+	elif view == View.DEPOT:
+		normal.enter_depot()
+	elif view == View.MENU:
+		ui.show_menu(choose_mode)
+
+
+func open_menu() -> void:
+	Game.save_game()
+	go(View.MENU)
+
+
+func choose_mode(mode: String) -> void:
+	_play($Sounds/Bell)
+	ui.fade(func() -> void:
+		Game.select(mode)
+		card.load_design()
+		load_room()
+		_refresh_decor()
+		go(View.ROOM, 0.0)
+		if Game.normal() and Game.sim.day == 1 and Game.sim.points == 0:
+			ui.show_welcome())
 
 
 func _refresh_actions() -> void:
 	match view:
 		View.ROOM:
+			if Game.normal():
+				ui.set_actions(normal.room_actions())
+				ui.set_corner([["Dükkân", open_shop], ["Ayarlar", open_settings]])
+				return
 			var items: Array = [["Masaya otur", go.bind(View.BENCH), true]]
 			if _shown("corner"):
 				items.append(["Robotla konuş", go.bind(View.ROBOT)])
 			ui.set_actions(items)
 			ui.set_corner([["Dükkân", open_shop], ["Ayarlar", open_settings]])
+		View.MENU:
+			ui.set_actions([])
 		View.BENCH:
+			if Game.normal():
+				ui.set_actions(normal.bench_actions())
+				ui.set_corner([["Parçalarına ayır", go.bind(View.OPEN)]])
+				return
 			ui.set_actions([["Odaya dön", go.bind(View.ROOM)], ["Yeni kart yap", open_orders, true], ["Parçalarına ayır", go.bind(View.OPEN)]])
 			ui.set_corner([["Dükkân", open_shop]])
 		View.OPEN:
@@ -237,16 +297,24 @@ func open_orders() -> void:
 
 func start_build(chosen: Dictionary) -> void:
 	order = chosen
-	view = View.BUILD
-	ui.set_corner([])
+	enter_build()
 	ui.set_slip(order)
-	_move_camera(View.BUILD)
 	builder.start()
+
+
+func enter_build() -> void:
+	view = View.BUILD
+	ui.set_status("")
+	ui.set_corner([])
+	ui.set_actions([])
+	_move_camera(View.BUILD)
 
 
 func cancel_build() -> void:
 	if not builder.cancel():
 		return
+	if normal.active:
+		normal.cancel()
 	order = {}
 	_spraying = false
 	go(View.BENCH)
@@ -272,13 +340,22 @@ func _on_step(step: Builder.Step) -> void:
 			ui.set_actions([])
 			ui.show_name(builder.choose_name)
 		Builder.Step.TEST:
-			ui.set_corner([])
+			if view != View.FINISH:
+				view = View.FINISH
+				_move_camera(View.FINISH)
+			if not normal.active:
+				ui.set_corner([])
 			ui.set_actions([["Çalıştır", builder.test_card, true]])
 		_:
 			ui.set_actions([])
+	if normal.active:
+		normal.on_step(step)
 
 
 func _on_finished() -> void:
+	if normal.active:
+		normal.on_tested()
+		return
 	_play($Sounds/Done)
 	ui.set_hint("%s çalışıyor!" % card.card_name, 8)
 	var items: Array = []
@@ -299,23 +376,23 @@ func give_order() -> void:
 	ui.set_actions([])
 	ui.set_hint("")
 	ui.set_slip({})
-	_send_away(func() -> void:
+	send_away(func() -> void:
 		_play($Sounds/Bell)
-		ui.show_thanks(done, result, _back_to_bench))
+		ui.show_thanks(done, result, back_to_bench))
 
 
 func sell_card() -> void:
 	ui.set_actions([])
 	Game.earn(Game.base_pay())
-	_send_away(func() -> void:
+	send_away(func() -> void:
 		_play($Sounds/Bell)
-		_back_to_bench())
+		back_to_bench())
 
 
 func keep_card() -> void:
 	Game.design = card.design()
 	Game.save_game()
-	_back_to_bench()
+	back_to_bench()
 	ui.toast("%s artık masanda" % card.card_name)
 
 
@@ -324,7 +401,7 @@ func feed_robot() -> void:
 	ui.set_actions([])
 	var learned := Game.feed_robot()
 	order = {}
-	_send_away(func() -> void:
+	send_away(func() -> void:
 		card.load_design()
 		_show_card()
 		go(View.ROBOT)
@@ -336,7 +413,7 @@ func feed_robot() -> void:
 			ui.toast("%s kasaya takıldı" % made))
 
 
-func _send_away(then: Callable) -> void:
+func send_away(then: Callable) -> void:
 	var home := card.position
 	var tween := create_tween().set_parallel(true).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
 	tween.tween_property(card, "position", home + Vector3(2.4, 1.5, 0.6), 0.6)
@@ -353,7 +430,7 @@ func _show_card() -> void:
 	shadow.transparency = 0.0
 
 
-func _back_to_bench() -> void:
+func back_to_bench() -> void:
 	card.reset_parts()
 	card.load_design()
 	_show_card()
@@ -441,6 +518,10 @@ func move_to(index: int) -> void:
 		_play($Sounds/Bell))
 
 
+func sound(id: String) -> void:
+	_play($Sounds.get_node(id) as AudioStreamPlayer)
+
+
 func load_room() -> void:
 	var path := "res://models/%s.glb" % Game.ROOMS[Game.room]["file"]
 	if _room.scene_file_path == path:
@@ -512,7 +593,7 @@ func _make_shadows() -> void:
 
 func open_settings() -> void:
 	_play($Sounds/Tap)
-	ui.show_settings(apply_sound, func() -> void:
+	ui.show_settings(apply_sound, open_menu, func() -> void:
 		Game.reset()
 		Game.save_game()
 		Game.changed.emit()
@@ -528,7 +609,7 @@ func apply_sound() -> void:
 		if player != music:
 			player.bus = &"Master" if Game.sound_on else &"Mute"
 	music.stream_paused = not Game.music_on
-	Game.save_game()
+	Game.save_settings()
 
 
 func _next_track() -> void:

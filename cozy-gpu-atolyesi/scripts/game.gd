@@ -3,7 +3,9 @@ extends Node
 
 signal changed
 
-const SAVE_PATH := "user://atolye.json"
+const SETTINGS_PATH := "user://ayar.json"
+## Her modun kaydı ayrıdır.
+const SAVES := {"rahat": "user://atolye.json", "normal": "user://normal.json"}
 
 const COLORS: Array[Dictionary] = [
 	{"id": "krem", "name": "Krem", "color": Color("e9dcc3"), "price": 0},
@@ -91,6 +93,8 @@ const ROBOT_LINES: Array[Array] = [
 	["Dün gece rüyamda deniz gördüm. Kabloları maviydi.", "Büyüyünce ben de atölye açacağım.", "Beni parça parça sen yaptın. Teşekkür ederim."],
 ]
 
+var mode := "rahat"
+var sim: Sim
 var coins := 0
 var served := 0
 var owned: Dictionary[String, bool] = {}
@@ -108,6 +112,28 @@ var saving := true
 
 func _ready() -> void:
 	load_game()
+	_load_settings()
+
+
+func normal() -> bool:
+	return mode == "normal"
+
+
+func select(next: String) -> void:
+	mode = next
+	load_game()
+	changed.emit()
+
+
+## Mod kartında göstermek için kayda kısaca bakar.
+func peek(which: String) -> String:
+	var data := _read(SAVES[which])
+	if data.is_empty():
+		return "Yeni oyun"
+	var money := Sim._int(data, "coins", 0)
+	if which == "normal":
+		return "%d. gün, %d para" % [Sim._int(Sim._dict(data, "sim"), "day", 1), money]
+	return "%d kart, %d para" % [Sim._int(data, "served", 0), money]
 
 
 func _notification(what: int) -> void:
@@ -116,6 +142,7 @@ func _notification(what: int) -> void:
 
 
 func reset() -> void:
+	sim = null
 	coins = 0
 	served = 0
 	owned.clear()
@@ -130,6 +157,9 @@ func reset() -> void:
 		for item: Dictionary in CATALOG[kind]:
 			if item["price"] == 0:
 				owned[kind + ":" + str(item["id"])] = true
+	if normal():
+		coins = 120
+		sim = Sim.new()
 	fill_orders()
 
 
@@ -268,26 +298,51 @@ func collect_robot() -> int:
 func save_game() -> void:
 	if not saving:
 		return
-	var file := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
+	var data := {
+		"version": 1, "coins": coins, "served": served, "owned": owned.keys(), "hidden": hidden.keys(),
+		"chip": chip, "room": room, "design": design, "orders": orders, "robot_points": robot_points,
+		"robot_time": robot_time,
+	}
+	if normal():
+		data["sim"] = sim.to_data()
+	_write(SAVES[mode], data)
+
+
+func save_settings() -> void:
+	if saving:
+		_write(SETTINGS_PATH, {"sound": sound_on, "music": music_on})
+
+
+func _load_settings() -> void:
+	# İlk sürümde ses ayarı oyunun kaydındaydı.
+	var data := _read(SETTINGS_PATH if FileAccess.file_exists(SETTINGS_PATH) else SAVES["rahat"])
+	sound_on = data.get("sound", true) == true
+	music_on = data.get("music", true) == true
+
+
+func _write(path: String, data: Dictionary) -> void:
+	var file := FileAccess.open(path, FileAccess.WRITE)
 	if file == null:
 		push_warning("Kayıt yazılamadı: %s" % error_string(FileAccess.get_open_error()))
 		return
-	file.store_string(JSON.stringify({
-		"version": 1, "coins": coins, "served": served, "owned": owned.keys(), "hidden": hidden.keys(),
-		"chip": chip, "room": room, "design": design, "orders": orders, "robot_points": robot_points,
-		"robot_time": robot_time, "sound": sound_on, "music": music_on,
-	}))
+	file.store_string(JSON.stringify(data))
+
+
+func _read(path: String) -> Dictionary:
+	if not FileAccess.file_exists(path):
+		return {}
+	var json := JSON.new()
+	if json.parse(FileAccess.get_file_as_string(path)) != OK or not json.data is Dictionary:
+		push_warning("Kayıt okunamadı, yeni oyun açılıyor.")
+		return {}
+	return json.data
 
 
 func load_game() -> void:
 	reset()
-	if not FileAccess.file_exists(SAVE_PATH):
+	var data := _read(SAVES[mode])
+	if data.is_empty():
 		return
-	var json := JSON.new()
-	if json.parse(FileAccess.get_file_as_string(SAVE_PATH)) != OK or not json.data is Dictionary:
-		push_warning("Kayıt okunamadı, yeni oyun açılıyor.")
-		return
-	var data: Dictionary = json.data
 	coins = maxi(0, int(data.get("coins", 0)))
 	served = maxi(0, int(data.get("served", 0)))
 	for key: Variant in _array(data, "owned"):
@@ -298,8 +353,6 @@ func load_game() -> void:
 	room = clampi(int(data.get("room", 0)), 0, ROOMS.size() - 1)
 	robot_points = maxi(0, int(data.get("robot_points", 0)))
 	robot_time = float(data.get("robot_time", 0.0))
-	sound_on = bool(data.get("sound", true))
-	music_on = bool(data.get("music", true))
 	if data.get("design") is Dictionary:
 		design = _clean(data["design"])
 	orders.clear()
@@ -310,6 +363,8 @@ func load_game() -> void:
 			order["reason"] = str(item.get("reason", REASONS[0]))
 			orders.append(order)
 	fill_orders()
+	if normal() and data.get("sim") is Dictionary:
+		sim.from_data(data["sim"])
 
 
 func _array(data: Dictionary, key: String) -> Array:

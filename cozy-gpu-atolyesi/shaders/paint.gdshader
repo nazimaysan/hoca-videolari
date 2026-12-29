@@ -9,6 +9,7 @@ uniform vec3 fan_base : source_color = vec3(0.851, 0.475, 0.227);
 uniform vec3 shell_old : source_color = vec3(0.914, 0.863, 0.765);
 uniform vec3 shell_new : source_color = vec3(0.914, 0.863, 0.765);
 uniform vec3 fan_color : source_color = vec3(0.851, 0.475, 0.227);
+uniform int pattern = 0; // 0 düz, 1 delikli, 2 kalın (oluklu)
 varying vec3 local;
 
 float n(vec2 p) {
@@ -37,6 +38,14 @@ void fragment() {
 	float wet = smoothstep(0.32, 0.58, c + (grain - 0.5) * 0.35 * (1.0 - step(0.995, c)));
 	vec3 shell = shade(tex, shell_base) * mix(shell_old, shell_new, wet);
 	vec3 fan = shade(tex, fan_base) * fan_color;
+	// Kapağın ön ve arka yüzündeki delikler ya da oluklar.
+	float side = step(0.285, abs(local.z)) * step(abs(local.x), 0.54) * step(0.02, local.y) * step(local.y, 0.092);
+	if (pattern == 1) {
+		vec2 cell = fract(vec2(local.x, local.y - 0.02) / 0.036) - 0.5;
+		shell *= 1.0 - 0.82 * side * smoothstep(0.34, 0.26, length(cell));
+	} else if (pattern == 2) {
+		shell *= 1.0 - 0.42 * side * smoothstep(0.30, 0.42, abs(fract((local.y - 0.02) / 0.024) - 0.5));
+	}
 	ALBEDO = mix(mix(tex, shell, mask.r), fan, mask.g);
 	AO = orm.r;
 	ROUGHNESS = orm.g;

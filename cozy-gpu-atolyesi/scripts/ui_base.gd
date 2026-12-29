@@ -1,6 +1,6 @@
-class_name Ui
+class_name UiBase
 extends Control
-## Bütün arayüz: kâğıt etiketler, sipariş notları, dükkân kataloğu.
+## Arayüzün ortak kısmı ve rahat modun pencereleri: etiketler, siparişler, dükkân.
 
 signal closed_sheet
 
@@ -13,6 +13,7 @@ const TABS: Array[Array] = [["color", "Boyalar"], ["fan", "Fanlar"], ["chip", "�
 
 var _actions := HBoxContainer.new()
 var _coin_label := Label.new()
+var _money := HBoxContainer.new()
 var _corner := HBoxContainer.new()
 var _hint := PanelContainer.new()
 var _hint_label := Label.new()
@@ -168,7 +169,9 @@ func _price(amount: int, font_size := 26, color := INK) -> HBoxContainer:
 func _build_corners() -> void:
 	var tag := PanelContainer.new()
 	tag.add_theme_stylebox_override("panel", _paper(PAPER, 10))
-	tag.position = Vector2(28, 24)
+	_money.position = Vector2(28, 24)
+	_money.add_theme_constant_override("separation", 12)
+	_money.mouse_filter = MOUSE_FILTER_IGNORE
 	tag.mouse_filter = MOUSE_FILTER_IGNORE
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 8)
@@ -177,7 +180,8 @@ func _build_corners() -> void:
 	_coin_label.custom_minimum_size = Vector2(56, 0)
 	row.add_child(_coin_label)
 	tag.add_child(row)
-	add_child(tag)
+	_money.add_child(tag)
+	add_child(_money)
 	_corner.add_theme_constant_override("separation", 14)
 	_anchor(_corner, 1.0, 0.0, Vector2(-28, 24))
 	add_child(_corner)
@@ -514,8 +518,13 @@ func show_shop(on_buy: Callable, on_use: Callable, tab := "") -> void:
 	var column := _open_sheet("Dükkân")
 	var tabs := HBoxContainer.new()
 	tabs.add_theme_constant_override("separation", 10)
+	if Game.normal() and _tab in ["fan", "chip"]:
+		_tab = "color"
 	for item: Array in TABS:
 		var id: String = item[0]
+		# Normal modda çip ve fan toptancıdan alınır.
+		if Game.normal() and id in ["fan", "chip"]:
+			continue
 		var pick := button(item[1], func() -> void: show_shop(on_buy, on_use, id), id == _tab)
 		pick.custom_minimum_size = Vector2(170, 60)
 		tabs.add_child(pick)
@@ -530,6 +539,8 @@ func show_shop(on_buy: Callable, on_use: Callable, tab := "") -> void:
 	grid.add_theme_constant_override("v_separation", 14)
 	var width := (950.0 - 14.0 * (grid.columns - 1)) / grid.columns
 	for i in (Game.CATALOG[_tab] as Array).size():
+		if Game.normal() and _tab == "decor" and Game.DECOR[i]["id"] == "corner":
+			continue
 		grid.add_child(_shop_card(_tab, i, width, on_buy, on_use))
 	scroll.add_child(grid)
 	column.add_child(scroll)
@@ -568,6 +579,8 @@ func _shop_card(kind: String, index: int, width: float, on_buy: Callable, on_use
 	if kind == "chip" or kind == "room":
 		var more := float(item["power"]) if kind == "chip" else float(item["bonus"])
 		var note := label("Kart başına x%s" % str(more).replace(".", ","), 21, FADED)
+		if Game.normal():
+			note.text = "Satış +%%%d, kira +%d" % [index * 8, index * 15]
 		note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		column.add_child(note)
 	if not Game.has(kind, index):
@@ -611,7 +624,7 @@ func _small(node: Button) -> void:
 
 # --- ayarlar ----------------------------------------------------------------
 
-func show_settings(on_change: Callable, on_reset: Callable) -> void:
+func show_settings(on_change: Callable, on_menu: Callable, on_reset: Callable) -> void:
 	var column := _open_sheet("Ayarlar")
 	for row: Array in [["sound_on", "Sesler"], ["music_on", "Müzik"]]:
 		var key: String = row[0]
@@ -622,18 +635,21 @@ func show_settings(on_change: Callable, on_reset: Callable) -> void:
 		var toggle := button("Açık" if Game.get(key) else "Kapalı", func() -> void:
 			Game.set(key, not Game.get(key))
 			on_change.call()
-			show_settings(on_change, on_reset))
+			show_settings(on_change, on_menu, on_reset))
 		line.add_child(toggle)
 		column.add_child(line)
+	column.add_child(button("Mod değiştir", func() -> void:
+		close_sheet()
+		on_menu.call()))
 	var state := {"sure": false}
-	var wipe := button("Baştan başla", _nothing)
+	var wipe := button("Bu modu baştan başlat", _nothing)
 	wipe.pressed.connect(func() -> void:
 		if state["sure"]:
 			close_sheet()
 			on_reset.call()
 			return
 		state["sure"] = true
-		wipe.text = "Her şey silinsin mi? Tekrar dokun")
+		wipe.text = "Bu modun kaydı silinsin mi? Tekrar dokun")
 	column.add_child(wipe)
 	var about := label("Modeller: Kay Lousberg (KayKit). Sesler: Freesound ve Kenney. CC0.", 21, FADED)
 	column.add_child(about)

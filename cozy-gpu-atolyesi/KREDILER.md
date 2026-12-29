@@ -15,7 +15,7 @@
 | `bell` | Freesound 726253, bigspamtonfan69 | CC0 |
 | Yazı tipleri: Patrick Hand, Nunito | Google Fonts | SIL OFL 1.1 (`fonts/`) |
 
-GPU parçaları, tezgâh, lamba, kedi, pencere, radyo ve el aletleri bu oyun için yapıldı (`tools/`).
+GPU parçaları, tezgâh, lamba, kedi, pencere, radyo, el aletleri, depo odası ve depo eşyaları bu oyun için yapıldı (`tools/`).
 
 ## Müzik
 

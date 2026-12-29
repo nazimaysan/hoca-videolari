@@ -4,6 +4,8 @@ extends Node3D
 
 signal step_changed(step: Step)
 signal finished
+## Normal mod: seçilen parça yerine oturdu.
+signal part_done(kind: String, tier: int)
 signal snapped_in
 signal dropped
 signal picked_up
@@ -27,6 +29,10 @@ const HOLD_HEIGHT := 0.34
 const SNAP := 0.21
 const MEMORY_PAIRS: Array[Array] = [["mem0", "mem1"], ["mem2", "mem3"], ["mem4", "mem5"]]
 
+const KIND_OF: Dictionary[Step, String] = {
+	Step.CHIP: "chip", Step.MEMORY: "memory", Step.COOLER: "cooler", Step.SHROUD: "shell", Step.FAN: "fan",
+}
+
 @export var card: Card
 @export var camera: Camera3D
 
@@ -42,13 +48,21 @@ var _press := Vector2.ZERO
 var _busy := false
 var _homes: Array = []
 var _brush := -1
+## Normal modda parçayı oyuncu seçer (offer), rahat modda tepsi kendi dolar.
+var picking := false
+var _tier := 0
+var _painted := false
 
 
-func start() -> void:
+func start(pick := false) -> void:
+	picking = pick
+	_painted = false
 	card.reset_parts()
 	card.spinning = false
 	card.set_shell(0)
 	card.set_fan_color(5)
+	for kind: String in ["memory", "cooler", "shell"]:
+		card.set_part(kind, 0)
 	card.set_chip(Game.chip)
 	_brush = -1
 	card.set_card_name("")
@@ -58,12 +72,63 @@ func start() -> void:
 	for id in card.part_ids():
 		if id != "pcb":
 			card.parts[id].visible = false
+	_bring_tray()
+	_enter(Step.CHIP)
+
+
+func _bring_tray() -> void:
 	card.tray.visible = true
 	card.tray.global_rotation = Vector3.ZERO
 	card.tray.global_position = TRAY_POS + Vector3(0.0, 0.0, 0.9)
 	create_tween().tween_property(card.tray, "global_position", TRAY_POS, 0.6) \
 		.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-	_enter(Step.CHIP)
+
+
+## Tamire gelen kart hazırdır; doğrudan teste geçer.
+func start_finished(build: Dictionary, look: Dictionary) -> void:
+	picking = true
+	_painted = true
+	card.reset_parts()
+	card.set_shell(int(look["shell"]))
+	card.set_fan_color(int(look["fan_color"]))
+	card.set_card_name(str(look["name"]))
+	for kind: String in build:
+		card.set_part(kind, build[kind])
+	card.set_fans(build["fan"])
+	card.spinning = false
+	card.tray.visible = false
+	_enter(Step.TEST)
+
+
+## Seçilen parçayı tepsiye koyar. Takılmaya başlanmış parça değişmez.
+func offer(tier: int) -> bool:
+	if not KIND_OF.has(step) or _busy or not held.is_empty() or (step == Step.MEMORY and loose.size() in [1, 2]):
+		return false
+	_clear_loose()
+	_tier = tier
+	card.set_part(KIND_OF[step], tier)
+	_lay_parts([tier])
+	return true
+
+
+## Verilen parçaya kadar söker; üstündekiler sırayla yeniden takılır.
+func rework(kind: String) -> void:
+	var target: Step = KIND_OF.find_key(kind)
+	card.spinning = false
+	for fan in card.fans:
+		fan.queue_free()
+	card.fans.clear()
+	if target <= Step.SHROUD:
+		card.parts["shroud"].visible = false
+	if target <= Step.COOLER:
+		card.parts["cooler"].visible = false
+	if target <= Step.MEMORY:
+		for i in 6:
+			card.parts["mem%d" % i].visible = false
+	if target <= Step.CHIP:
+		card.parts["chip"].visible = false
+	_bring_tray()
+	_enter(target)
 
 
 ## Parça yerine otururken bırakılmaz; olmadıysa false döner.
@@ -88,6 +153,16 @@ func _enter(next: Step) -> void:
 	held = {}
 	_clear_loose()
 	_clear_marks()
+	if KIND_OF.has(step):
+		if not picking:
+			_lay_parts(Game.owned_list("fan") if step == Step.FAN else ([0] as Array[int]))
+	elif step == Step.PAINT or (step == Step.TEST and card.tray.visible):
+		create_tween().tween_property(card.tray, "global_position", TRAY_POS + Vector3(0.0, 0.0, 0.9), 0.5) \
+			.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+	step_changed.emit(step)
+
+
+func _lay_parts(styles: Array) -> void:
 	match step:
 		Step.CHIP:
 			_lay(card.parts["chip"], Vector3(0.0, 0.0, 0.0), [card.homes["chip"]], Vector2(0.30, 0.30))
@@ -105,14 +180,9 @@ func _enter(next: Step) -> void:
 		Step.SHROUD:
 			_lay(card.parts["shroud"], Vector3(0.0, 0.03, 0.0), [card.homes["shroud"]], Vector2(1.24, 0.60))
 		Step.FAN:
-			var styles := Game.owned_list("fan")
 			for i in styles.size():
 				_lay(card.make_fan(styles[i]), Vector3((i - (styles.size() - 1) * 0.5) * 0.46, 0.0, 0.0), Card.FAN_HOMES, Vector2(0.44, 0.44))
 				loose[i]["style"] = styles[i]
-		Step.PAINT:
-			create_tween().tween_property(card.tray, "global_position", TRAY_POS + Vector3(0.0, 0.0, 0.9), 0.5) \
-				.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
-	step_changed.emit(step)
 
 
 func _tray_local(offset: Vector3) -> Vector3:
@@ -282,7 +352,9 @@ func _place(item: Dictionary, home: Vector3) -> void:
 		return
 	_busy = false
 	if loose.is_empty() or step == Step.FAN:
-		_enter((step + 1) as Step)
+		if picking:
+			part_done.emit(KIND_OF[step], _tier)
+		_enter(Step.TEST if step == Step.FAN and _painted else (step + 1) as Step)
 
 
 func _drop_in(node: Node3D, home: Vector3) -> void:
@@ -316,7 +388,6 @@ func _dab_fan(screen: Vector2) -> void:
 			return
 
 
-
 ## fans = true ise renk doğrudan fanlara gider.
 func choose_color(index: int, fans := false) -> void:
 	if fans:
@@ -333,6 +404,7 @@ func paint_done() -> void:
 
 func choose_name(text: String) -> void:
 	card.set_card_name(text)
+	_painted = true
 	snapped_in.emit()
 	_enter(Step.TEST)
 

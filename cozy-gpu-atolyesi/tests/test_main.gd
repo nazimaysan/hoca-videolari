@@ -111,7 +111,7 @@ func play(main: Node3D, game: Node) -> void:
 	await hand.wait(1.0)
 	check(game.coins == before + due, "müşteri tam ödedi (%d)" % due)
 	check(game.served == 1 and game.orders.size() == 3, "yeni müşteri sırada")
-	main._back_to_bench()
+	main.back_to_bench()
 	check(card.card_name == "Fıstık" and card.visible, "kendi kartın masaya döndü")
 	# Yarıda bırakma.
 	main.start_build({})
@@ -168,7 +168,7 @@ func screens(main: Node3D, game: Node) -> void:
 
 func save_file(game: Node) -> void:
 	# Gerçek kaydı ezmemek için eskisi kenara alınır, sonra geri konur.
-	var path: String = game.SAVE_PATH
+	var path: String = game.SAVES["rahat"]
 	var old := FileAccess.get_file_as_string(path) if FileAccess.file_exists(path) else ""
 	game.saving = true
 	game.coins = 321

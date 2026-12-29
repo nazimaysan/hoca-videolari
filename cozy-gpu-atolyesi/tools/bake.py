@@ -5,7 +5,11 @@ ALB=int(sys.argv[5]) if len(sys.argv)>5 else 2
 OUT=os.path.abspath('out');os.makedirs(OUT,exist_ok=True)
 bpy.ops.wm.read_factory_settings(use_empty=True); sc=bpy.context.scene
 random.seed(7); THEME=int(MODE[4]) if MODE[4:].isdigit() else 0
-build_room(THEME); room=[o for o in bpy.data.objects if o.type=='MESH']
+NEW=MODE in('depot','furn')
+if NEW:
+    import depot; D2=depot.build_depot() if MODE=='depot' else depot.furniture()
+else: build_room(THEME)
+room=[o for o in bpy.data.objects if o.type=='MESH']
 CATS=set(); 
 def anc(o):
     while o.parent: o=o.parent
@@ -104,15 +108,21 @@ else:
         a=o
         while a and not a.name.startswith('D_'): a=a.parent
         if a: dparts.setdefault(a.name[2:],[]).append(o)
-    catn={o.name for o in cat}; glass=[o for o in room if o.name.startswith('glass')]
-    B=[o for o in room if o.name not in catn and inb(o)]; Bn={o.name for o in B}|catn|{o.name for o in glass}; Rm=[o for o in room if o.name not in Bn]
-    ca=join(cat,'cat',(-1.17,1.05,1.05)); jb=join(B,'bench'); jr=join(Rm,'room'); gl=join(glass,'glass',(-1.35,1.985,2.15))
-    lights()
-    if MODE=='decor': T=[join(v,k,(2.94,1.36,1.27) if k=='robot_head' else None) for k,v in dparts.items()]
-    else: T=[ca,jb] if MODE=='bench' else [jr]
+    if NEW:
+        if MODE=='furn': T=[join(v,k,depot.ORG[k]) for k,v in dparts.items()]; depot.furn_lights(); box('ground',(60,60,.02),(7,0,-.011),mat('ground','#8f8577',.9),0); freeze([bpy.data.objects['ground']])
+        else: T=[join([o for o in bpy.data.objects if o.type=='MESH'],'depot')]; depot.depot_lights()
+    else:
+      catn={o.name for o in cat}; glass=[o for o in room if o.name.startswith('glass')]
+      B=[o for o in room if o.name not in catn and inb(o)]; Bn={o.name for o in B}|catn|{o.name for o in glass}; Rm=[o for o in room if o.name not in Bn]
+      ca=join(cat,'cat',(-1.17,1.05,1.05)); jb=join(B,'bench'); jr=join(Rm,'room'); gl=join(glass,'glass',(-1.35,1.985,2.15))
+      lights()
+      if MODE=='decor': T=[join(v,k,(2.94,1.36,1.27) if k=='robot_head' else None) for k,v in dparts.items()]
+      else: T=[ca,jb] if MODE=='bench' else [jr]
     bpy.context.view_layer.update()   # moved origins must reach matrix_world before the visibility test
     # drop faces no camera can ever see: more texels for the rest
     eyes=[Vector(c[0]) for c in CAMS.values()]+[Vector((2.2,-5,3.2)),Vector((4.0,-6,5)),Vector((0,-3.5,3.2))]
+    if MODE=='furn': eyes=[Vector((7+40*math.cos(a*.785),40*math.sin(a*.785),30)) for a in range(8)]
+    if MODE=='depot': eyes=[Vector((5.6,-5.2,6.2)),Vector((2.8,-7,6)),Vector((8,-4,6))]
     for o in T:
         full=o.copy(); full.data=o.data.copy(); link(full)     # stays as occluder for light and bounce
         bm=bmesh.new(); bm.from_mesh(o.data); M=o.matrix_world
