@@ -4,13 +4,11 @@ extends Node3D
 
 signal painted(amount: float)
 
-const COLORS: Array[Color] = [Color("e9dcc3"), Color("e6a3a0"), Color("e0ae4c"), Color("93a97c"), Color("7ba0bd"), Color("d2693a")]
 const FAN_STYLES: Array[String] = ["fan_a", "fan_b", "fan_c"]
 const FAN_HOMES: Array[Vector3] = [Vector3(-0.29, 0.262, 0.0), Vector3(0.29, 0.262, 0.0)]
 ## Açılınca: yükselme, takılma sırası (0 = ilk takılan), geriye kayma.
 const LIFT := {"chip": [0.20, 0, 0.0], "mem": [0.09, 1, 0.0], "cooler": [0.46, 2, 0.34], "shroud": [0.78, 3, 0.46], "fan": [0.99, 4, 0.46]}
 const GRID := Vector2i(40, 20)
-const SAVE_PATH := "user://card.json"
 
 var parts: Dictionary[String, Node3D] = {}
 var homes: Dictionary[String, Vector3] = {}
@@ -100,27 +98,27 @@ func set_card_name(text: String) -> void:
 	card_name = text
 	_tag.text = text
 	# Uzun isimler etiketin dışına taşmasın.
-	_tag.pixel_size = minf(0.00062, 0.0036 / maxf(text.length(), 1.0) * 1.0)
+	_tag.pixel_size = minf(0.00062, 0.0042 / maxf(text.length(), 1.0))
 
 
 func set_shell(index: int) -> void:
 	shell_color = index
-	_paint.set_shader_parameter("shell_old", COLORS[index])
-	_paint.set_shader_parameter("shell_new", COLORS[index])
+	_paint.set_shader_parameter("shell_old", Game.COLORS[index]["color"])
+	_paint.set_shader_parameter("shell_new", Game.COLORS[index]["color"])
 	_cover.fill(Color.BLACK)
 	_cover_tex.update(_cover)
 
 
 func set_fan_color(index: int) -> void:
 	fan_color = index
-	_paint.set_shader_parameter("fan_color", COLORS[index])
+	_paint.set_shader_parameter("fan_color", Game.COLORS[index]["color"])
 
 
 ## Yeni renge geçerken o ana kadar sürülen boya altta kalır.
 func start_paint(index: int) -> void:
 	if coverage() > 0.0:
 		set_shell(shell_color)
-	_paint.set_shader_parameter("shell_new", COLORS[index])
+	_paint.set_shader_parameter("shell_new", Game.COLORS[index]["color"])
 	shell_color = index
 
 
@@ -185,6 +183,8 @@ func reset_parts() -> void:
 	for id in part_ids():
 		parts[id].position = homes[id]
 		parts[id].visible = true
+		parts[id].scale = Vector3.ONE
+		parts[id].rotation = Vector3.ZERO
 
 
 func _lift_of(part: Node3D) -> Array:
@@ -196,19 +196,20 @@ func _lift_of(part: Node3D) -> Array:
 	return [0.0, 0, 0.0]
 
 
-func save_design() -> void:
-	var file := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
-	if file:
-		file.store_string(JSON.stringify({"fan": fan_style, "shell": shell_color, "fan_color": fan_color, "name": card_name}))
+func design() -> Dictionary:
+	return {"fan": fan_style, "shell": shell_color, "fan_color": fan_color, "name": card_name}
 
 
 func load_design() -> void:
-	var data := {}
-	if FileAccess.file_exists(SAVE_PATH):
-		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(SAVE_PATH))
-		if parsed is Dictionary:
-			data = parsed
-	set_fans(clampi(int(data.get("fan", 0)), 0, FAN_STYLES.size() - 1))
-	set_shell(clampi(int(data.get("shell", 0)), 0, COLORS.size() - 1))
-	set_fan_color(clampi(int(data.get("fan_color", 5)), 0, COLORS.size() - 1))
-	set_card_name(str(data.get("name", "Fıstık")).left(12))
+	set_fans(clampi(int(Game.design["fan"]), 0, FAN_STYLES.size() - 1))
+	set_shell(int(Game.design["shell"]))
+	set_fan_color(clampi(int(Game.design["fan_color"]), 0, Game.COLORS.size() - 1))
+	set_card_name(str(Game.design["name"]))
+	set_chip(Game.chip)
+
+
+func set_chip(tier: int) -> void:
+	var chip := parts["chip"] as MeshInstance3D
+	var material := chip.mesh.surface_get_material(0).duplicate() as BaseMaterial3D
+	material.albedo_color = Game.CHIPS[tier]["tint"]
+	chip.material_override = material

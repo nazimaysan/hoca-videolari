@@ -1,6 +1,11 @@
 [gd_scene format=3]
 
 [ext_resource type="Script" path="res://scripts/main.gd" id="script"]
+[ext_resource type="Script" path="res://scripts/card.gd" id="card"]
+[ext_resource type="Script" path="res://scripts/builder.gd" id="builder"]
+[ext_resource type="Script" path="res://scripts/robot.gd" id="robot"]
+[ext_resource type="Script" path="res://scripts/ui.gd" id="ui"]
+[ext_resource type="PackedScene" path="res://models/decor.glb" id="decor"]
 [ext_resource type="PackedScene" path="res://models/room.glb" id="room"]
 [ext_resource type="PackedScene" path="res://models/bench.glb" id="bench"]
 [ext_resource type="PackedScene" path="res://models/glass.glb" id="glass"]
@@ -15,6 +20,12 @@
 [ext_resource type="AudioStream" path="res://sounds/drill.ogg" id="s_drill"]
 [ext_resource type="AudioStream" path="res://sounds/tap.ogg" id="s_tap"]
 [ext_resource type="AudioStream" path="res://sounds/done.ogg" id="s_done"]
+
+[ext_resource type="AudioStream" path="res://sounds/bell.ogg" id="s_bell"]
+[ext_resource type="AudioStream" path="res://sounds/clip.ogg" id="s_clip"]
+[ext_resource type="AudioStream" path="res://sounds/drop.ogg" id="s_drop"]
+[ext_resource type="AudioStream" path="res://sounds/shake.ogg" id="s_shake"]
+[ext_resource type="AudioStream" path="res://sounds/spray.ogg" id="s_spray"]
 
 [sub_resource type="ProceduralSkyMaterial" id="skymat"]
 sky_top_color = Color(0.36, 0.42, 0.52, 1)
@@ -64,6 +75,11 @@ script = ExtResource("script")
 
 [node name="Glass" parent="." instance=ExtResource("glass")]
 
+[node name="Decor" parent="." instance=ExtResource("decor")]
+
+[node name="Robot" type="Node3D" parent="."]
+script = ExtResource("robot")
+
 [node name="GpuShadow" type="MeshInstance3D" parent="."]
 transform = Transform3D(0.98769, 0, -0.15643, 0, 1, 0, 0.15643, 0, 0.98769, 0.1, 1.0195, -0.53)
 cast_shadow = 0
@@ -71,6 +87,12 @@ mesh = SubResource("shadow_mesh")
 
 [node name="Gpu" parent="." instance=ExtResource("gpu")]
 transform = Transform3D(1.0371, 0, -0.16426, 0, 1.05, 0, 0.16426, 0, 1.0371, 0.12, 1.02, -0.56)
+script = ExtResource("card")
+
+[node name="Builder" type="Node3D" parent="." node_paths=PackedStringArray("card", "camera")]
+script = ExtResource("builder")
+card = NodePath("../Gpu")
+camera = NodePath("../Camera")
 
 [node name="Steam" type="MeshInstance3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.98, 1.4, -0.32)
@@ -82,8 +104,8 @@ environment = SubResource("env")
 
 [node name="LampLight" type="SpotLight3D" parent="."]
 transform = Transform3D(-0.52352, -0.78706, 0.32627, 0, 0.38294, 0.92377, -0.85201, 0.48362, -0.20048, 0.95, 3.35, -1.05)
-light_color = Color(1, 0.76, 0.5, 1)
-light_energy = 1.45
+light_color = Color(1, 0.82, 0.62, 1)
+light_energy = 0.98
 shadow_enabled = true
 shadow_bias = 0.02
 shadow_normal_bias = 0.6
@@ -100,7 +122,7 @@ light_energy = 0.22
 [node name="FrontFill" type="DirectionalLight3D" parent="."]
 transform = Transform3D(0.848, -0.22402, 0.48033, 0, 0.90628, 0.42269, -0.53, -0.35844, 0.76852, 2.5, 3.2, 3.5)
 light_color = Color(1, 0.86, 0.7, 1)
-light_energy = 0.3
+light_energy = 0.36
 
 [node name="Camera" type="Camera3D" parent="."]
 transform = Transform3D(0.90072, -0.18891, 0.39116, 0, 0.90049, 0.43488, -0.43439, -0.39171, 0.81109, 3.3, 4.9, 6.6)
@@ -139,6 +161,29 @@ volume_db = -8.0
 stream = ExtResource("s_done")
 volume_db = -9.0
 
+[node name="Bell" type="AudioStreamPlayer" parent="Sounds"]
+stream = ExtResource("s_bell")
+volume_db = -12.0
+
+[node name="Clip" type="AudioStreamPlayer" parent="Sounds"]
+stream = ExtResource("s_clip")
+volume_db = -10.0
+
+[node name="Drop" type="AudioStreamPlayer" parent="Sounds"]
+stream = ExtResource("s_drop")
+volume_db = -10.0
+
+[node name="Shake" type="AudioStreamPlayer" parent="Sounds"]
+stream = ExtResource("s_shake")
+volume_db = -12.0
+
+[node name="Spray" type="AudioStreamPlayer" parent="Sounds"]
+stream = ExtResource("s_spray")
+volume_db = -80.0
+
+[node name="Music" type="AudioStreamPlayer" parent="Sounds"]
+volume_db = -14.0
+
 [node name="Ui" type="CanvasLayer" parent="."]
 
 [node name="Root" type="Control" parent="Ui"]
@@ -150,29 +195,4 @@ grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
 theme = ExtResource("theme")
-
-[node name="Tags" type="HBoxContainer" parent="Ui/Root"]
-layout_mode = 1
-anchors_preset = 7
-anchor_left = 0.5
-anchor_top = 1.0
-anchor_right = 0.5
-anchor_bottom = 1.0
-offset_top = -92.0
-offset_bottom = -28.0
-grow_horizontal = 2
-grow_vertical = 0
-theme_override_constants/separation = 20
-alignment = 1
-
-[node name="ViewButton" type="Button" parent="Ui/Root/Tags"]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(200, 64)
-layout_mode = 2
-text = "Masaya otur"
-
-[node name="OpenButton" type="Button" parent="Ui/Root/Tags"]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(240, 64)
-layout_mode = 2
-text = "Parçalarına ayır"
+script = ExtResource("ui")

@@ -16,3 +16,8 @@
 | Yazı tipleri: Patrick Hand, Nunito | Google Fonts | SIL OFL 1.1 (`fonts/`) |
 
 GPU parçaları, tezgâh, lamba, kedi, pencere, radyo ve el aletleri bu oyun için yapıldı (`tools/`).
+
+## Müzik
+
+- `music1.ogg`: "Calming Piano Loop 60bpm", Seth_Makes_Sounds, Freesound 679738, CC0
+- `music2.ogg`: "Chill Lofi Piano Beat", Seth_Makes_Sounds, Freesound 709779, CC0

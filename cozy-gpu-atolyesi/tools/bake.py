@@ -4,13 +4,14 @@ MODE,RES,SPP,THR=sys.argv[1],int(sys.argv[2]),int(sys.argv[3]),int(sys.argv[4])
 ALB=int(sys.argv[5]) if len(sys.argv)>5 else 2
 OUT=os.path.abspath('out');os.makedirs(OUT,exist_ok=True)
 bpy.ops.wm.read_factory_settings(use_empty=True); sc=bpy.context.scene
-random.seed(7); build_room(); room=[o for o in bpy.data.objects if o.type=='MESH']
+random.seed(7); THEME=int(MODE[4]) if MODE[4:].isdigit() else 0
+build_room(THEME); room=[o for o in bpy.data.objects if o.type=='MESH']
 CATS=set(); 
 def anc(o):
     while o.parent: o=o.parent
     return o.name
 cat=[o for o in room if anc(o)=='cat' and not o.name.startswith('cu')]
-G={}
+G={}; DC=decor() if MODE=='decor' else {}
 if MODE=='gpu':
     G=build_gpu()
 bpy.context.view_layer.update()
@@ -92,14 +93,23 @@ if MODE=='gpu':
     for m in mats:
         e=m.node_tree.nodes['E']; [m.node_tree.links.remove(l) for l in list(e.inputs[0].links)]; e.inputs[0].default_value=(0,saved[m][0],saved[m][1],1)
     target(objs,rm); bake(objs,type='EMIT'); R=arr(rm); R=R.copy(); R[:,:,0]=A[:,:,0]
+    mk=img('mk',True)
+    for m in mats: m.node_tree.nodes['E'].inputs[0].default_value={'shell':(1,0,0,1),'fan':(0,1,0,1)}.get(m.name,(0,0,0,1))
+    target(objs,mk); bake(objs,type='EMIT'); save(arr(mk),'gpu_mask',False)
     save(C*(0.45+0.55*A[:,:,:1]),'gpu_albedo',True); save(R,'gpu_orm',False); export(objs,'gpu')
 else:
     inb=lambda o:(lambda c:c.z>.99 and -1.75<c.x<2.05 and -.3<c.y<1.7)(o.matrix_world@(sum((Vector(b) for b in o.bound_box),Vector())/8)) or o.name.startswith('top')
+    dparts={}
+    for o in [o for o in bpy.data.objects if o.type=='MESH']:
+        a=o
+        while a and not a.name.startswith('D_'): a=a.parent
+        if a: dparts.setdefault(a.name[2:],[]).append(o)
     catn={o.name for o in cat}; glass=[o for o in room if o.name.startswith('glass')]
     B=[o for o in room if o.name not in catn and inb(o)]; Bn={o.name for o in B}|catn|{o.name for o in glass}; Rm=[o for o in room if o.name not in Bn]
     ca=join(cat,'cat',(-1.17,1.05,1.05)); jb=join(B,'bench'); jr=join(Rm,'room'); gl=join(glass,'glass',(-1.35,1.985,2.15))
     lights()
-    T=[ca,jb] if MODE=='bench' else [jr]
+    if MODE=='decor': T=[join(v,k,(2.94,1.36,1.27) if k=='robot_head' else None) for k,v in dparts.items()]
+    else: T=[ca,jb] if MODE=='bench' else [jr]
     bpy.context.view_layer.update()   # moved origins must reach matrix_world before the visibility test
     # drop faces no camera can ever see: more texels for the rest
     eyes=[Vector(c[0]) for c in CAMS.values()]+[Vector((2.2,-5,3.2)),Vector((4.0,-6,5)),Vector((0,-3.5,3.2))]
@@ -133,7 +143,7 @@ else:
     LR=RES//2; I=bpy.data.images.new('lit',LR,LR,float_buffer=True); I.colorspace_settings.name='Linear Rec.709'; target(T,I)
     sc.cycles.samples=SPP; bake(T,type='DIFFUSE',pass_filter={'DIRECT','INDIRECT'}); print('light',time.time()-t,flush=True)
     export(T,MODE)
-    if MODE=='room':
+    if MODE=='room0':
         for u in gl.data.uv_layers:u.name='bake'
         export([gl],'glass')
     ng=bpy.data.node_groups.new('c','CompositorNodeTree'); ng.interface.new_socket('Image',in_out='OUTPUT',socket_type='NodeSocketColor'); sc.compositing_node_group=ng

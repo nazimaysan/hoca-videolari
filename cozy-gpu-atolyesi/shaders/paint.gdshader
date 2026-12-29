@@ -18,6 +18,12 @@ float n(vec2 p) {
 	return mix(mix(h.x, h.y, f.x), mix(h.z, h.w, f.x), f.y);
 }
 
+// Dokudaki aşınma ve gölge, yeni rengin üstünde de kalır.
+float shade(vec3 tex, vec3 base) {
+	vec3 w = vec3(0.2126, 0.7152, 0.0722);
+	return min(dot(tex, w) / dot(base, w), 1.12);
+}
+
 void vertex() {
 	local = VERTEX;
 }
@@ -29,8 +35,8 @@ void fragment() {
 	float c = texture(cover, local.xz / vec2(1.24, 0.60) + 0.5).r;
 	float grain = n(local.xz * 46.0) * 0.6 + n(local.xz * 110.0) * 0.4;
 	float wet = smoothstep(0.32, 0.58, c + (grain - 0.5) * 0.35 * (1.0 - step(0.995, c)));
-	vec3 shell = tex / shell_base * mix(shell_old, shell_new, wet);
-	vec3 fan = tex / fan_base * fan_color;
+	vec3 shell = shade(tex, shell_base) * mix(shell_old, shell_new, wet);
+	vec3 fan = shade(tex, fan_base) * fan_color;
 	ALBEDO = mix(mix(tex, shell, mask.r), fan, mask.g);
 	AO = orm.r;
 	ROUGHNESS = orm.g;

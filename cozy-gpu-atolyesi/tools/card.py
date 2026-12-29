@@ -75,22 +75,33 @@ def build_gpu():
         cyl('screw',.02,.012,(x,y,.111),steel,.004,n=12,parent=r); box('slot',(.028,.006,.004),(x,y,.1175),mat('hole','#1d1a18',.8),.0005,rot=(0,0,random.uniform(0,180)),parent=r)
     # hand written tape label
     box('tape',(.13,.20,.003),(0,-.10,.1115),paper,.001,rot=(0,0,5),parent=r)
-    text('name','Fıstık',.066,(0,-.10,.1135),ink,(0,0,95),HAND,parent=r,ext=.0006)
-    # --- fans
-    for k,x in enumerate((-.29,.29)):
-        r=root('fan%d'%k,(x,0,.262))
+    # the name itself is a Label3D in Godot
+    # --- three fan styles, origin at the hub; Godot places two copies
+    def blade(r,rows,ang,th=.011):
+        bm=bmesh.new(); V=[[bm.verts.new(p) for p in row] for row in rows]
+        for A,B in zip(V,V[1:]):
+            for q in range(len(A)-1): bm.faces.new((A[q],B[q],B[q+1],A[q+1]))
+        o=finish(bm,'blade',fan,(0,0,0),(0,0,ang),parent=r); sd=o.modifiers.new('s','SOLIDIFY'); sd.thickness=th; bb=o.modifiers.new('b','BEVEL'); bb.width=.004; bb.segments=2
+    for k,st in enumerate('abc'):
+        r=root('fan_'+st,(3+k,0,0))
         lathe('hub',[(0,.055),(.035,.054),(.058,.045),(.066,.028),(.066,0),(0,0)],(0,0,0),fan,n=24,parent=r)
         cyl('cap2',.032,.006,(0,0,.056),shell,.002,n=20,parent=r)
-        for i in range(7):
-            bm=bmesh.new(); rows=[]
-            for t in range(6):
-                f=t/5; rad=.05+f*.155; w=(.62-.12*f)*(1 if t<5 else .72); sweep=f*.42
-                row=[]
-                for q in range(4):
-                    a=(q/3-.5)*w*(1.2-.35*f)+sweep; z=.034-(q/3)*.034+.006*f
-                    row.append(bm.verts.new((rad*math.cos(a),rad*math.sin(a),z)))
+        n={'a':7,'b':5,'c':11}[st]
+        for i in range(n):
+            rows=[]
+            for t in range(7):
+                f=t/6; row=[]
+                if st=='a': rad=.05+f*.155; w=(.62-.12*f)*(1 if t<6 else .72)*(1.2-.35*f); sw=f*.42
+                elif st=='b': rad=.045+f*.16; w=(.16+.105*math.sin(math.pi*min(1,.12+f*.80))-.10*max(0,f-.75)*4*.9)*.80/rad; sw=0
+                else: rad=.05+f*.150; w=.030/rad; sw=f*.30
+                for q in range(5):
+                    a=(q/4-.5)*w+sw; z=.034-(q/4)*(.034 if st!='b' else .020)+.006*f
+                    row.append((rad*math.cos(a),rad*math.sin(a),z))
                 rows.append(row)
-            for A,B in zip(rows,rows[1:]):
-                for q in range(3): bm.faces.new((A[q],B[q],B[q+1],A[q+1]))
-            o=finish(bm,'blade',fan,(0,0,0),(0,0,i*360/7),parent=r); sd=o.modifiers.new('s','SOLIDIFY'); sd.thickness=.011; bb=o.modifiers.new('b','BEVEL'); bb.width=.004; bb.segments=2
+            blade(r,rows,i*360/n)
+        if st=='c': lathe('rim',[(.196,.004),(.206,.004),(.206,.036),(.196,.036),(.196,.004)],(0,0,0),fan,n=40,parent=r)
+    # --- parts tray
+    r=root('tray',(0,3,0)); tw=wood('traywood','#a9764b','#7c5133','x',3,.4); felt=mat('felt','#d9c7a2',.95,var=.06,scale=26,bump=.3)
+    box('tb',(1.40,.52,.02),(0,0,.01),felt,.004,parent=r)
+    for s in(-1,1): box('ts',(1.44,.026,.062),(0,s*.262,.031),tw,.008,parent=r); box('te',(.026,.50,.074),(s*.707,0,.037),tw,.010,parent=r)
     return R

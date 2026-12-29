@@ -21,7 +21,8 @@ const HINTS: Dictionary[Step, String] = {
 	Step.NAME: "Kartına bir isim ver",
 	Step.TEST: "Hazır mı bakalım?",
 }
-const TRAY_POS := Vector3(0.12, 1.017, -0.13)
+## Tepsi tezgâhın önünde, kucakta durur.
+const TRAY_POS := Vector3(0.12, 0.95, 0.31)
 const HOLD_HEIGHT := 0.34
 const SNAP := 0.21
 const MEMORY_PAIRS: Array[Array] = [["mem0", "mem1"], ["mem2", "mem3"], ["mem4", "mem5"]]
@@ -39,6 +40,8 @@ var _marks: Array[MeshInstance3D] = []
 var _spray_last := Vector3.INF
 var _press := Vector2.ZERO
 var _busy := false
+var _homes: Array = []
+var _brush := -1
 
 
 func start() -> void:
@@ -46,6 +49,8 @@ func start() -> void:
 	card.spinning = false
 	card.set_shell(0)
 	card.set_fan_color(5)
+	card.set_chip(Game.chip)
+	_brush = -1
 	card.set_card_name("")
 	for fan in card.fans:
 		fan.queue_free()
@@ -54,13 +59,17 @@ func start() -> void:
 		if id != "pcb":
 			card.parts[id].visible = false
 	card.tray.visible = true
+	card.tray.global_rotation = Vector3.ZERO
 	card.tray.global_position = TRAY_POS + Vector3(0.0, 0.0, 0.9)
 	create_tween().tween_property(card.tray, "global_position", TRAY_POS, 0.6) \
 		.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	_enter(Step.CHIP)
 
 
-func cancel() -> void:
+## Parça yerine otururken bırakılmaz; olmadıysa false döner.
+func cancel() -> bool:
+	if _busy:
+		return false
 	step = Step.NONE
 	held = {}
 	_busy = false
@@ -71,6 +80,7 @@ func cancel() -> void:
 	card.load_design()
 	card.spinning = true
 	spraying.emit(false)
+	return true
 
 
 func _enter(next: Step) -> void:
@@ -95,9 +105,10 @@ func _enter(next: Step) -> void:
 		Step.SHROUD:
 			_lay(card.parts["shroud"], Vector3(0.0, 0.03, 0.0), [card.homes["shroud"]], Vector2(1.24, 0.60))
 		Step.FAN:
-			for i in Card.FAN_STYLES.size():
-				_lay(card.make_fan(i), Vector3((i - 1) * 0.45, 0.0, 0.0), Card.FAN_HOMES, Vector2(0.44, 0.44))
-				loose[i]["style"] = i
+			var styles := Game.owned_list("fan")
+			for i in styles.size():
+				_lay(card.make_fan(styles[i]), Vector3((i - (styles.size() - 1) * 0.5) * 0.46, 0.0, 0.0), Card.FAN_HOMES, Vector2(0.44, 0.44))
+				loose[i]["style"] = styles[i]
 		Step.PAINT:
 			create_tween().tween_property(card.tray, "global_position", TRAY_POS + Vector3(0.0, 0.0, 0.9), 0.5) \
 				.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
@@ -112,11 +123,13 @@ func _lay(node: Node3D, offset: Vector3, places: Array, size: Vector2) -> void:
 	var rest := _tray_local(offset)
 	node.visible = true
 	node.position = rest + Vector3(0.0, 0.0, 0.9 if step == Step.CHIP else 0.0)
-	create_tween().tween_property(node, "position", rest, 0.6).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-	if step != Step.CHIP:
-		node.scale = Vector3.ONE * 0.6
-		create_tween().tween_property(node, "scale", Vector3.ONE, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	loose.append({"node": node, "rest": rest, "homes": places, "size": size})
+	var slide := create_tween()
+	slide.tween_property(node, "position", rest, 0.6).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	# Büyük parçalar tepsiye sığsın diye biraz küçük durur, ele alınca büyür.
+	var resting := Vector3.ONE * (0.8 if size.x > 1.0 else 1.0)
+	node.scale = resting * 0.6
+	slide.parallel().tween_property(node, "scale", resting, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	loose.append({"node": node, "rest": rest, "homes": places, "size": size, "slide": slide, "scale": resting})
 
 
 func _clear_loose() -> void:
@@ -181,6 +194,8 @@ func press(screen: Vector2) -> void:
 	if chosen.is_empty():
 		return
 	held = chosen
+	(held["slide"] as Tween).kill()
+	_homes = held["homes"]
 	_show_marks(held)
 	picked_up.emit()
 	drag(screen)
@@ -225,24 +240,25 @@ func release(screen: Vector2) -> void:
 		_place(item, _nearest_home(_goal))
 	else:
 		dropped.emit()
-		create_tween().tween_property(item["node"], "position", item["rest"], 0.35) \
-			.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		var back := create_tween().set_parallel(true).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		back.tween_property(item["node"], "position", item["rest"], 0.35)
+		back.tween_property(item["node"], "rotation", Vector3.ZERO, 0.35)
+		back.tween_property(item["node"], "scale", item["scale"], 0.35)
+		if item.has("twin"):
+			back.tween_property(item["twin"], "position", (item["rest"] as Vector3) + Vector3(0.14, 0.0, 0.0), 0.4)
+		item["slide"] = back
 
 
 func _nearest_home(p: Vector3) -> Vector3:
-	var best: Vector3 = held["homes"][0] if not held.is_empty() else _last_homes[0]
-	for home: Vector3 in (held["homes"] if not held.is_empty() else _last_homes):
+	var best: Vector3 = _homes[0]
+	for home: Vector3 in _homes:
 		if Vector2(p.x - home.x, p.z - home.z).length() < Vector2(p.x - best.x, p.z - best.z).length():
 			best = home
 	return best
 
 
-var _last_homes: Array = [Vector3.ZERO]
-
-
 func _place(item: Dictionary, home: Vector3) -> void:
 	_busy = true
-	_last_homes = item["homes"]
 	loose.erase(item)
 	var node: Node3D = item["node"]
 	await _drop_in(node, home)
@@ -272,6 +288,7 @@ func _place(item: Dictionary, home: Vector3) -> void:
 func _drop_in(node: Node3D, home: Vector3) -> void:
 	var tween := create_tween()
 	tween.tween_property(node, "position", home, 0.13).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tween.parallel().tween_property(node, "rotation", Vector3.ZERO, 0.13)
 	tween.tween_callback(func() -> void: snapped_in.emit())
 	tween.tween_property(node, "scale", Vector3(1.05, 0.86, 1.05), 0.06)
 	tween.tween_property(node, "scale", Vector3.ONE, 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
@@ -299,10 +316,12 @@ func _dab_fan(screen: Vector2) -> void:
 			return
 
 
-var _brush := -1
 
-
-func choose_color(index: int) -> void:
+## fans = true ise renk doğrudan fanlara gider.
+func choose_color(index: int, fans := false) -> void:
+	if fans:
+		card.set_fan_color(index)
+		return
 	_brush = index
 	card.start_paint(index)
 
@@ -322,7 +341,6 @@ func test_card() -> void:
 	step = Step.NONE
 	card.tray.visible = false
 	card.spinning = true
-	card.save_design()
 	var tween := create_tween()
 	tween.tween_property(card, "position:y", card.position.y + 0.09, 0.16).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	tween.tween_property(card, "position:y", card.position.y, 0.20).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
@@ -336,6 +354,7 @@ func _process(delta: float) -> void:
 	var pull := 1.0 - exp(-delta * 18.0)
 	var before := node.position
 	node.position = node.position.lerp(_goal, pull)
+	node.scale = node.scale.lerp(Vector3.ONE, pull)
 	# Hareket yönüne hafif yatma; elde duran bir şey gibi.
 	var sway := (node.position - before) / maxf(delta, 0.001)
 	var tilt := Vector3(clampf(sway.z * 0.05, -0.16, 0.16), 0.0, clampf(-sway.x * 0.05, -0.16, 0.16))
