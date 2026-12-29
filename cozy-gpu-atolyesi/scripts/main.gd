@@ -7,14 +7,14 @@ enum View { ROOM, BENCH, OPEN }
 const CAMERAS: Array[Array] = [
 	[Vector3(3.3, 4.9, 6.6), Vector3(-0.1, 1.12, -0.45), 46.4],
 	[Vector3(0.75, 2.95, 1.75), Vector3(0.13, 1.10, -0.60), 48.5],
-	[Vector3(1.45, 2.75, 2.75), Vector3(0.12, 1.62, -0.56), 46.0],
+	[Vector3(1.40, 4.45, 2.45), Vector3(0.16, 1.52, -0.66), 47.0],
 ]
 ## Parçaların açılınca yükseleceği mesafe ve sırası (0 = en son çıkan / ilk takılan).
-const LIFT := {"chip": [0.20, 0], "memory": [0.12, 1], "cooler": [0.44, 2], "shroud": [0.74, 3], "fan": [0.98, 4]}
+const LIFT := {"chip": [0.20, 0], "memory": [0.12, 1], "cooler": [0.42, 2], "shroud": [0.76, 3], "fan": [0.96, 4]}
 
 @onready var camera: Camera3D = $Camera
 @onready var gpu: Node3D = $Gpu
-@onready var cat: Node3D = $Bench/cat
+@onready var cat: Node3D = $Bench/cat_001
 @onready var shadow: MeshInstance3D = $GpuShadow
 @onready var button_view: Button = %ViewButton
 @onready var button_open: Button = %OpenButton

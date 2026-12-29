@@ -65,7 +65,7 @@ def build_room():
     for (x,y,r) in((-.86,.62,.085),(1.28,.28,.08)):
         bm=bmesh.new(); vi=[];vo=[]
         for a in range(30):
-            t=a*.19; w=.004+.006*abs(math.sin(a*.7)); vi.append(bm.verts.new(((r-w)*math.cos(t),(r-w)*math.sin(t),0))); vo.append(bm.verts.new(((r+w)*math.cos(t),(r+w)*math.sin(t),0)))
+            t=a*.19; w=.0025+.0035*abs(math.sin(a*.7)); vi.append(bm.verts.new(((r-w)*math.cos(t),(r-w)*math.sin(t),0))); vo.append(bm.verts.new(((r+w)*math.cos(t),(r+w)*math.sin(t),0)))
         for a in range(29): bm.faces.new((vi[a],vo[a],vo[a+1],vi[a+1]))
         finish(bm,'stain',mat('stain','#4a2d1f',.6,bump=0),(x,y,T+.0035))
     # screw tray

@@ -81,26 +81,26 @@ mesh = SubResource("steam_mesh")
 environment = SubResource("env")
 
 [node name="LampLight" type="SpotLight3D" parent="."]
-transform = Transform3D(-0.61869, -0.62722, 0.4731, 0, 0.60219, 0.79836, -0.78564, 0.49393, -0.37257, 0.9, 2.35, -1.15)
+transform = Transform3D(-0.52352, -0.78706, 0.32627, 0, 0.38294, 0.92377, -0.85201, 0.48362, -0.20048, 0.95, 3.35, -1.05)
 light_color = Color(1, 0.76, 0.5, 1)
-light_energy = 5.5
+light_energy = 2.4
 shadow_enabled = true
 shadow_bias = 0.02
 shadow_normal_bias = 0.6
 shadow_blur = 1.6
 spot_range = 4.5
 spot_attenuation = 0.8
-spot_angle = 48.0
+spot_angle = 34.0
 
 [node name="WindowLight" type="DirectionalLight3D" parent="."]
 transform = Transform3D(-0.8771, 0.26687, -0.39935, 0, 0.83144, 0.55562, 0.48031, 0.48733, -0.72925, -1.35, 2.6, -1.9)
 light_color = Color(0.62, 0.76, 1, 1)
-light_energy = 0.35
+light_energy = 0.22
 
 [node name="FrontFill" type="DirectionalLight3D" parent="."]
 transform = Transform3D(0.848, -0.22402, 0.48033, 0, 0.90628, 0.42269, -0.53, -0.35844, 0.76852, 2.5, 3.2, 3.5)
 light_color = Color(1, 0.86, 0.7, 1)
-light_energy = 0.4
+light_energy = 0.3
 
 [node name="Camera" type="Camera3D" parent="."]
 transform = Transform3D(0.90072, -0.18891, 0.39116, 0, 0.90049, 0.43488, -0.43439, -0.39171, 0.81109, 3.3, 4.9, 6.6)

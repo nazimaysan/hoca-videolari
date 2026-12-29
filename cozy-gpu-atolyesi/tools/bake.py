@@ -100,6 +100,7 @@ else:
     ca=join(cat,'cat',(-1.17,1.05,1.05)); jb=join(B,'bench'); jr=join(Rm,'room'); gl=join(glass,'glass',(-1.35,1.985,2.15))
     lights()
     T=[ca,jb] if MODE=='bench' else [jr]
+    bpy.context.view_layer.update()   # moved origins must reach matrix_world before the visibility test
     # drop faces no camera can ever see: more texels for the rest
     eyes=[Vector(c[0]) for c in CAMS.values()]+[Vector((2.2,-5,3.2)),Vector((4.0,-6,5)),Vector((0,-3.5,3.2))]
     for o in T:
