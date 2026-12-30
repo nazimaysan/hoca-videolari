@@ -29,6 +29,9 @@ func run() -> void:
 	if "normal" in OS.get_cmdline_user_args():
 		await normal(main, hand)
 		return
+	if "ai" in OS.get_cmdline_user_args():
+		await ai(main, hand)
+		return
 	Game.reset()
 	seed(4)
 	Game.fill_orders()
@@ -191,3 +194,107 @@ func normal(main: Node3D, hand: Play) -> void:
 	main.go(0, 0.0)
 	flow.end_day()
 	await snap("n_gunsonu")
+
+
+func ai(main: Node3D, hand: Play) -> void:
+	var ui: Ui = main.get("ui")
+	var room: LabRoom = main.get("lab_room")
+	var flow: Ai = main.get("ai")
+	await hand.wait(0.3)
+	await snap("y_menu")
+	Game.select("ai")
+	seed(4)
+	var lab := Game.lab
+	lab.rng.seed = 2
+	main.go(main.View.LAB, 0.0)
+	await hand.wait(0.3)
+	await snap("y_lab_bos")
+	flow.greet()
+	await snap("y_karsilama")
+	ui.close_sheet()
+	flow.device = 0
+	main.go(main.View.RIG, 0.0)
+	await hand.wait(0.4)
+	await snap("y_kasa")
+	for what in ["brain", "psu", "card"]:
+		for item in room.loose:
+			if item["what"] == what:
+				if what == "card":
+					hand.touch(_at(room, (item["node"] as Node3D).position), true)
+					hand.move(_at(room, item["homes"][0]["at"]) + Vector2(-110, 150))
+					await hand.wait(0.4)
+					await snap("y_kart_surukle")
+					hand.touch(Vector2.ZERO, false)
+				room._apply(item, 0)
+				break
+	for item in room.loose:
+		if item["what"] == "power":
+			hand.touch(_at(room, (item["node"] as Node3D).position), true)
+			hand.move(_at(room, item["homes"][0]["at"]) + Vector2(-90, 130))
+			await hand.wait(0.6)
+			await snap("y_kablo")
+			hand.touch(Vector2.ZERO, false)
+			room._apply(item, 0)
+			break
+	room._apply(room.loose[0], 0)
+	await hand.wait(0.6)
+	lab.start("Bıdık", "resim")
+	lab.smarts = 38.0
+	flow.say(LabTalk.line("resim", 38.0, lab.rng), 9.0)
+	flow.refresh()
+	await hand.wait(0.3)
+	await snap("y_egitim")
+	lab._new_question()
+	main.go(main.View.LAB, 0.0)
+	await hand.wait(0.3)
+	await snap("y_soru")
+	ui.show_topics(func(_id: String) -> void: pass)
+	await snap("y_konu")
+	lab.smarts = 82.0
+	lab.wrong.append(3)
+	ui.show_exam(lab, lab.exam(), func(_ok: bool) -> void: pass, func() -> void: pass, func() -> void: pass)
+	await hand.wait(5.8)
+	await snap("y_sinav")
+	ui.close_sheet()
+	lab.gen = 7
+	Game.coins = 5200
+	for tab: String in ["card", "gear"]:
+		ui.show_lab_shop(lab, Game.coins, tab, flow)
+		await snap("y_dukkan_" + tab)
+	Game.coins = 90000
+	flow.buy_gear("hall")
+	for i in 4:
+		flow.buy_gear("cap")
+	for i in 7:
+		flow.buy_gear("rack")
+	flow.buy_gear("klima")
+	ui.close_sheet()
+	for i in [1, 2, 5, 6, 7]:
+		var device := lab.devices[i]
+		for k in 4 if i != 2 else 2:
+			lab.spare.append(Lab.new_card([3, 2, 1, 0][(k + i) % 4], false, {"shell": (k * 3 + i) % 10, "fan_color": (k + i * 2) % 10}))
+			lab.insert_card(device, lab.spare.size() - 1, k)
+		if i != 2:
+			for cable in lab.open_cables(device):
+				lab.plug(device, cable)
+			device["fans"] = i % 3
+	lab.spare.append(Lab.new_card(3))
+	lab.spare.append(Lab.new_card(2))
+	flow.device = 2
+	main.go(main.View.RIG, 0.0)
+	await hand.wait(0.4)
+	await snap("y_dolap")
+	flow.device = 1
+	main.go(main.View.RIG, 0.0)
+	await hand.wait(0.4)
+	await snap("y_dolap_tamam")
+	main.go(main.View.LAB, 0.0)
+	await hand.wait(0.4)
+	await snap("y_lab")
+	main.go(main.View.HALL, 0.0)
+	await hand.wait(0.4)
+	await snap("y_salon")
+
+
+func _at(room: LabRoom, point: Vector3) -> Vector2:
+	return room.camera.unproject_position(room.to_global(point))

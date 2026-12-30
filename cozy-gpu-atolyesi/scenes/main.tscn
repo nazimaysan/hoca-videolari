@@ -7,6 +7,8 @@
 [ext_resource type="Script" path="res://scripts/ui_normal.gd" id="ui"]
 [ext_resource type="Script" path="res://scripts/depot.gd" id="depot"]
 [ext_resource type="Script" path="res://scripts/normal.gd" id="normal"]
+[ext_resource type="Script" path="res://scripts/lab_room.gd" id="lab"]
+[ext_resource type="Script" path="res://scripts/ai.gd" id="ai"]
 [ext_resource type="PackedScene" path="res://models/decor.glb" id="decor"]
 [ext_resource type="PackedScene" path="res://models/room.glb" id="room"]
 [ext_resource type="PackedScene" path="res://models/bench.glb" id="bench"]
@@ -140,6 +142,14 @@ camera = NodePath("../Camera")
 
 [node name="Normal" type="Node" parent="."]
 script = ExtResource("normal")
+
+[node name="Lab" type="Node3D" parent="." node_paths=PackedStringArray("camera")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 80, 0, 0)
+script = ExtResource("lab")
+camera = NodePath("../Camera")
+
+[node name="Ai" type="Node" parent="."]
+script = ExtResource("ai")
 
 [node name="Sounds" type="Node" parent="."]
 

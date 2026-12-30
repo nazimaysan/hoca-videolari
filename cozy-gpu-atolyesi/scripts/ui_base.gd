@@ -31,6 +31,7 @@ var _shown_coins := 0
 var _coin_tween: Tween
 var _toast_tween: Tween
 var _tab := "color"
+var _toast_top := 100.0
 
 
 func _ready() -> void:
@@ -245,7 +246,7 @@ func toast(text: String) -> void:
 	_toast.visible = true
 	_toast.modulate.a = 1.0
 	_toast.reset_size()
-	_anchor(_toast, 0.5, 0.0, Vector2(0, 100))
+	_anchor(_toast, 0.5, 0.0, Vector2(0, _toast_top))
 	if _toast_tween:
 		_toast_tween.kill()
 	_toast_tween = create_tween()
@@ -421,8 +422,8 @@ func hide_paint() -> void:
 
 # --- isim -------------------------------------------------------------------
 
-func show_name(on_name: Callable) -> void:
-	var column := _open_sheet("Bu karta ne isim verelim?", false)
+func show_name(on_name: Callable, title := "Bu karta ne isim verelim?", pool := Game.NAMES) -> void:
+	var column := _open_sheet(title, false)
 	var grid := GridContainer.new()
 	grid.columns = 3
 	grid.add_theme_constant_override("h_separation", 16)
@@ -430,7 +431,7 @@ func show_name(on_name: Callable) -> void:
 	column.add_child(grid)
 	var fill := func() -> void:
 		_clear(grid)
-		var names := Game.NAMES.duplicate()
+		var names := pool.duplicate()
 		names.shuffle()
 		for i in 6:
 			var text: String = names[i]
@@ -651,7 +652,7 @@ func show_settings(on_change: Callable, on_menu: Callable, on_reset: Callable) -
 		state["sure"] = true
 		wipe.text = "Bu modun kaydı silinsin mi? Tekrar dokun")
 	column.add_child(wipe)
-	var about := label("Modeller: Kay Lousberg (KayKit). Sesler: Freesound ve Kenney. CC0.", 21, FADED)
+	var about := label("Modeller: Kay Lousberg, Kenney, Quaternius. Sesler: Freesound, Kenney. CC0.", 21, FADED)
 	column.add_child(about)
 	_center_sheet()
 

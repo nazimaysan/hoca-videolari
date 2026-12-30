@@ -5,9 +5,9 @@ ALB=int(sys.argv[5]) if len(sys.argv)>5 else 2
 OUT=os.path.abspath('out');os.makedirs(OUT,exist_ok=True)
 bpy.ops.wm.read_factory_settings(use_empty=True); sc=bpy.context.scene
 random.seed(7); THEME=int(MODE[4]) if MODE[4:].isdigit() else 0
-NEW=MODE in('depot','furn')
+LAB=MODE in('lab','hall','gear'); NEW=LAB or MODE in('depot','furn')
 if NEW:
-    import depot; D2=depot.build_depot() if MODE=='depot' else depot.furniture()
+    import depot,lab; D2={'depot':depot.build_depot,'furn':depot.furniture,'lab':lab.build_lab,'hall':lab.build_hall,'gear':lab.gear}[MODE]()
 else: build_room(THEME)
 room=[o for o in bpy.data.objects if o.type=='MESH']
 CATS=set(); 
@@ -57,7 +57,7 @@ def save(a,n,srgb_):
     a=np.clip(a[::-1,:,:3],0,1)
     if srgb_:a=np.where(a<=.0031308,a*12.92,1.055*np.power(np.maximum(a,1e-6),1/2.4)-.055)
     Image.fromarray((a*255+.5).astype(np.uint8)).save(f'{OUT}/{n}.png')
-sc.render.engine='CYCLES'; sc.cycles.samples=SPP; sc.render.threads_mode='FIXED'; sc.render.threads=THR; sc.render.bake.margin=6; sc.cycles.sample_clamp_indirect=4
+sc.render.engine='CYCLES'; sc.cycles.samples=SPP; sc.render.threads_mode='FIXED'; sc.render.threads=THR; sc.render.bake.margin=6 if MODE!="gear" else 12; sc.cycles.sample_clamp_indirect=4
 t=time.time()
 def bake(objs,**k):
     bpy.ops.object.select_all(action='DESELECT')
@@ -110,7 +110,8 @@ else:
         if a: dparts.setdefault(a.name[2:],[]).append(o)
     if NEW:
         if MODE=='furn': T=[join(v,k,depot.ORG[k]) for k,v in dparts.items()]; depot.furn_lights(); box('ground',(60,60,.02),(7,0,-.011),mat('ground','#8f8577',.9),0); freeze([bpy.data.objects['ground']])
-        else: T=[join([o for o in bpy.data.objects if o.type=='MESH'],'depot')]; depot.depot_lights()
+        elif MODE=='gear': T=[join(v,k,lab.ORGL[k]) for k,v in dparts.items()]; lab.gear_lights(); box('ground',(60,60,.02),(7,0,-.011),mat('ground','#8f8577',.9),0); freeze([bpy.data.objects['ground']])
+        else: T=[join([o for o in bpy.data.objects if o.type=='MESH'],MODE)]; {'depot':depot.depot_lights,'lab':lab.lab_lights,'hall':lab.hall_lights}[MODE]()
     else:
       catn={o.name for o in cat}; glass=[o for o in room if o.name.startswith('glass')]
       B=[o for o in room if o.name not in catn and inb(o)]; Bn={o.name for o in B}|catn|{o.name for o in glass}; Rm=[o for o in room if o.name not in Bn]
@@ -122,6 +123,8 @@ else:
     # drop faces no camera can ever see: more texels for the rest
     eyes=[Vector(c[0]) for c in CAMS.values()]+[Vector((2.2,-5,3.2)),Vector((4.0,-6,5)),Vector((0,-3.5,3.2))]
     if MODE=='furn': eyes=[Vector((7+40*math.cos(a*.785),40*math.sin(a*.785),30)) for a in range(8)]
+    if MODE in('lab','hall'): eyes=[Vector((5.9,-5.9,4.5)),Vector((2.4,-.2,1.9)),Vector((8.0,-.6,1.9)),Vector((4,-1,1.8)),Vector((7,-6,6))]
+    if MODE=='gear': eyes=[Vector((9+40*math.cos(math.radians(a)),40*math.sin(math.radians(a)),h)) for a in range(195,350,25) for h in(4,20,36)]
     if MODE=='depot': eyes=[Vector((5.6,-5.2,6.2)),Vector((2.8,-7,6)),Vector((8,-4,6))]
     for o in T:
         full=o.copy(); full.data=o.data.copy(); link(full)     # stays as occluder for light and bounce
@@ -132,7 +135,7 @@ else:
         # occluder keeps only the hidden faces, visible ones are the bake target itself
         bm=bmesh.new(); bm.from_mesh(full.data); g=[f for f in bm.faces if not all((e-M@f.calc_center_median()).dot(f.normal)<=0 for e in eyes)]
         bmesh.ops.delete(bm,geom=g,context='FACES'); bm.to_mesh(full.data); bm.free()
-    unwrap(T,.0022); print('prep',time.time()-t,flush=True)
+    unwrap(T,.0022 if MODE!="gear" else .004); print('prep',time.time()-t,flush=True)
     al=img('al',True); target(T,al); mats=[m for m in {m for o in T for m in o.data.materials}]; back={}
     for m in mats:
         nt=m.node_tree; b=next((n for n in nt.nodes if n.type=='BSDF_PRINCIPLED'),None)

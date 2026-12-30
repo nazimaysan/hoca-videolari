@@ -1,5 +1,5 @@
 class_name Ui
-extends UiBase
+extends UiAi
 ## Mod seçme ekranı ve Normal modun pencereleri: istekler, parça seçme, test, toptancı, depo, gün sonu.
 
 const GOOD := Color("5d7a48")
@@ -59,7 +59,7 @@ func show_menu(on_pick: Callable) -> void:
 	for item: Array in [
 		["rahat", "Rahat", "Bas, tak, boya. Malzeme derdi yok, kira yok."],
 		["normal", "Normal", "Malzeme al, ısıyı dengele, depoyu düzenle, kirayı öde."],
-		["ai", "AI", "Kendi yapay zekânı büyüt. Bu mod daha yapılıyor."],
+		["ai", "AI", "Kasayı kur, kabloları tak, kendi yapay zekânı eğit."],
 	]:
 		var mode: String = item[0]
 		var note := PanelContainer.new()

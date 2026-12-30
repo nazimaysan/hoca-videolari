@@ -1,7 +1,7 @@
 extends Node3D
 ## Sahnenin yöneticisi: kamera, dokunma, yapım akışı, mekân, sesler.
 
-enum View { ROOM, BENCH, OPEN, BUILD, FINISH, ROBOT, DEPOT, MENU }
+enum View { ROOM, BENCH, OPEN, BUILD, FINISH, ROBOT, DEPOT, MENU, LAB, HALL, RIG }
 
 ## Kamera: konum, hedef, yatay görüş açısı (derece). Işık bu açılara göre işlendi.
 const CAMERAS: Array[Array] = [
@@ -13,7 +13,10 @@ const CAMERAS: Array[Array] = [
 	[Vector3(2.95, 2.25, 1.55), Vector3(2.85, 1.42, -1.42), 42.0],
 	[Vector3(45.6, 6.2, 5.2), Vector3(42.95, 0.35, -1.75), 48.5],
 	[Vector3(3.5, 4.6, 6.9), Vector3(0.2, 1.55, -0.45), 46.4],
+	[Vector3(86.1, 4.4, 5.9), Vector3(84.25, 1.10, -3.0), 49.0],
+	[Vector3(106.1, 4.4, 5.9), Vector3(104.25, 1.10, -3.0), 49.0],
 ]
+const LAB_VIEWS := [View.LAB, View.HALL, View.RIG]
 ## Odadaki eşyaların zemindeki yumuşak gölgesi: x, y, z ve genişlik, derinlik.
 const KITTEN_SHIFT := Vector3(0.22, 0.0, -1.02)
 const SHADOWS := {
@@ -31,6 +34,8 @@ const SHADOWS := {
 @onready var ui: Ui = $Ui/Root
 @onready var depot: Depot = $Depot
 @onready var normal: Normal = $Normal
+@onready var lab_room: LabRoom = $Lab
+@onready var ai: Ai = $Ai
 @onready var cat: Node3D = $Bench/cat_001
 @onready var decor: Node3D = $Decor
 @onready var shadow: MeshInstance3D = $GpuShadow
@@ -63,6 +68,8 @@ func _ready() -> void:
 	card.tray.visible = false
 	depot.setup()
 	normal.setup(self)
+	lab_room.setup()
+	ai.setup(self)
 	depot.picked_up.connect(sound.bind("Clip"))
 	depot.put_down.connect(func(ok: bool) -> void: sound("Snap" if ok else "Drop"))
 	builder.step_changed.connect(_on_step)
@@ -87,12 +94,17 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	var near := 16.0 if view == View.ROOM or view == View.ROBOT else 8.0
-	fan_sound.volume_db = linear_to_db(maxf(card.fan_speed / 9.0, 0.001)) - near
+	var hum := card.fan_speed / 9.0
+	if view in LAB_VIEWS and Game.ai():
+		hum = 0.0 if Game.lab.power() <= 0.0 else (0.9 if Game.lab.training else 0.4)
+	fan_sound.volume_db = linear_to_db(maxf(hum, 0.001)) - near
 	spray_sound.volume_db = lerpf(spray_sound.volume_db, -14.0 if _spraying else -80.0, minf(1.0, delta * (18.0 if _spraying else 6.0)))
 	var t := Time.get_ticks_msec() * 0.001
 	_breathe(cat, sin(t * 1.4))
 	if view == View.ROBOT:
 		ui.place_bubble(camera.unproject_position(robot.mouth_point()))
+	elif view == View.LAB or (view == View.RIG and ai.device == 0):
+		ui.place_bubble(camera.unproject_position(lab_room.mouth_point()))
 
 
 func _breathe(node: Node3D, amount: float) -> void:
@@ -114,6 +126,10 @@ func go_back() -> void:
 		open_menu()
 	elif view == View.BUILD or view == View.FINISH:
 		cancel_build()
+	elif view == View.LAB:
+		open_menu()
+	elif view == View.HALL or view == View.RIG:
+		ai.back()
 	else:
 		go(View.BENCH if view == View.OPEN else View.ROOM)
 
@@ -140,6 +156,15 @@ func _unhandled_input(event: InputEvent) -> void:
 				depot.release()
 		elif motion and motion.button_mask & MOUSE_BUTTON_MASK_LEFT:
 			depot.drag(motion.position)
+		return
+	if view in LAB_VIEWS:
+		if tap and tap.button_index == MOUSE_BUTTON_LEFT:
+			if tap.pressed:
+				ai.press(tap.position)
+			else:
+				lab_room.release()
+		elif motion and motion.button_mask & MOUSE_BUTTON_MASK_LEFT:
+			lab_room.drag(motion.position)
 		return
 	if tap == null or not tap.pressed or tap.button_index != MOUSE_BUTTON_LEFT:
 		return
@@ -177,8 +202,11 @@ func _hit(node: Node3D, at: Vector2) -> bool:
 # --- görünümler -------------------------------------------------------------
 
 func go(next: View, time := 1.1) -> void:
-	# Depo başka bir odadır; oraya kamera uçmaz, ekran kararıp açılır.
-	if time > 0.0 and (view == View.DEPOT) != (next == View.DEPOT):
+	# AI modunda oda da masa da laboratuvardır.
+	if Game.ai() and next in [View.ROOM, View.BENCH]:
+		next = View.LAB
+	# Depo ve laboratuvar başka odalardır; oraya kamera uçmaz, ekran kararıp açılır.
+	if time > 0.0 and _place(view) != _place(next):
 		if view == View.DEPOT:
 			normal.leave_depot()
 		ui.fade(go.bind(next, 0.0))
@@ -186,6 +214,8 @@ func go(next: View, time := 1.1) -> void:
 	var was_open := view == View.OPEN
 	view = next
 	depot.visible = view == View.DEPOT
+	lab_room.visible = view in LAB_VIEWS
+	ui.hide_lab()
 	ui.hide_menu()
 	ui.hide_picker()
 	ui.hide_test()
@@ -205,6 +235,12 @@ func go(next: View, time := 1.1) -> void:
 		normal.enter_depot()
 	elif view == View.MENU:
 		ui.show_menu(choose_mode)
+	elif view in LAB_VIEWS:
+		ai.enter()
+
+
+func _place(which: View) -> int:
+	return 1 if which == View.DEPOT else (2 if which in LAB_VIEWS else 0)
 
 
 func open_menu() -> void:
@@ -221,7 +257,9 @@ func choose_mode(mode: String) -> void:
 		_refresh_decor()
 		go(View.ROOM, 0.0)
 		if Game.normal() and Game.sim.day == 1 and Game.sim.points == 0:
-			ui.show_welcome())
+			ui.show_welcome()
+		if Game.ai():
+			ai.greet())
 
 
 func _refresh_actions() -> void:
@@ -236,6 +274,8 @@ func _refresh_actions() -> void:
 				items.append(["Robotla konuş", go.bind(View.ROBOT)])
 			ui.set_actions(items)
 			ui.set_corner([["Dükkân", open_shop], ["Ayarlar", open_settings]])
+		View.LAB, View.HALL, View.RIG:
+			ai.refresh()
 		View.MENU:
 			ui.set_actions([])
 		View.BENCH:
@@ -252,8 +292,9 @@ func _refresh_actions() -> void:
 
 
 func _move_camera(to: View, time := 0.9) -> void:
-	var goal := Transform3D(Basis(), CAMERAS[to][0]).looking_at(CAMERAS[to][1])
-	var fov: float = CAMERAS[to][2]
+	var spot: Array = CAMERAS[to] if to != View.RIG else [lab_room.shot(ai.device)[0], lab_room.shot(ai.device)[1], 48.5]
+	var goal := Transform3D(Basis(), spot[0]).looking_at(spot[1])
+	var fov: float = spot[2]
 	if _move:
 		_move.kill()
 	if time <= 0.0:
@@ -315,6 +356,8 @@ func cancel_build() -> void:
 		return
 	if normal.active:
 		normal.cancel()
+	if Game.ai():
+		ai.cancel_own()
 	order = {}
 	_spraying = false
 	go(View.BENCH)
@@ -357,6 +400,11 @@ func _on_finished() -> void:
 		normal.on_tested()
 		return
 	_play($Sounds/Done)
+	if Game.ai():
+		ui.set_hint("%s çalışıyor!" % card.card_name, 8)
+		ui.set_corner([])
+		ui.set_actions([["Kartlarıma ekle", ai.keep_own, true]])
+		return
 	ui.set_hint("%s çalışıyor!" % card.card_name, 8)
 	var items: Array = []
 	if not order.is_empty():
@@ -598,7 +646,11 @@ func open_settings() -> void:
 		Game.save_game()
 		Game.changed.emit()
 		card.load_design()
-		move_to(0))
+		if Game.ai():
+			go(View.LAB)
+			ai.greet()
+		else:
+			move_to(0))
 
 
 # --- ses --------------------------------------------------------------------

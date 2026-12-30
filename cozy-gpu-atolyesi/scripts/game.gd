@@ -5,7 +5,7 @@ signal changed
 
 const SETTINGS_PATH := "user://ayar.json"
 ## Her modun kaydı ayrıdır.
-const SAVES := {"rahat": "user://atolye.json", "normal": "user://normal.json"}
+const SAVES := {"rahat": "user://atolye.json", "normal": "user://normal.json", "ai": "user://ai.json"}
 
 const COLORS: Array[Dictionary] = [
 	{"id": "krem", "name": "Krem", "color": Color("e9dcc3"), "price": 0},
@@ -95,6 +95,9 @@ const ROBOT_LINES: Array[Array] = [
 
 var mode := "rahat"
 var sim: Sim
+var lab: Lab
+## AI modunda yokken olanlar: {coins, smarts}
+var away: Dictionary = {}
 var coins := 0
 var served := 0
 var owned: Dictionary[String, bool] = {}
@@ -119,6 +122,10 @@ func normal() -> bool:
 	return mode == "normal"
 
 
+func ai() -> bool:
+	return mode == "ai"
+
+
 func select(next: String) -> void:
 	mode = next
 	load_game()
@@ -133,6 +140,8 @@ func peek(which: String) -> String:
 	var money := Sim._int(data, "coins", 0)
 	if which == "normal":
 		return "%d. gün, %d para" % [Sim._int(Sim._dict(data, "sim"), "day", 1), money]
+	if which == "ai":
+		return "%d. model, %d para" % [Sim._int(Sim._dict(data, "lab"), "gen", 1), money]
 	return "%d kart, %d para" % [Sim._int(data, "served", 0), money]
 
 
@@ -143,6 +152,8 @@ func _notification(what: int) -> void:
 
 func reset() -> void:
 	sim = null
+	lab = null
+	away = {}
 	coins = 0
 	served = 0
 	owned.clear()
@@ -160,6 +171,8 @@ func reset() -> void:
 	if normal():
 		coins = 120
 		sim = Sim.new()
+	if ai():
+		lab = Lab.new()
 	fill_orders()
 
 
@@ -305,6 +318,8 @@ func save_game() -> void:
 	}
 	if normal():
 		data["sim"] = sim.to_data()
+	if ai():
+		data["lab"] = lab.to_data()
 	_write(SAVES[mode], data)
 
 
@@ -365,6 +380,9 @@ func load_game() -> void:
 	fill_orders()
 	if normal() and data.get("sim") is Dictionary:
 		sim.from_data(data["sim"])
+	if ai() and data.get("lab") is Dictionary:
+		away = lab.from_data(data["lab"])
+		coins += int(away.get("coins", 0))
 
 
 func _array(data: Dictionary, key: String) -> Array:
