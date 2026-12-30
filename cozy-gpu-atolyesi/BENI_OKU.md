@@ -1,4 +1,4 @@
-# Cozy GPU Atölyesi
+# Cozy GPU Atölyesi AI
 
 Godot 4.8 veya üstüyle açılır. İnternet gerekmez.
 
@@ -6,7 +6,7 @@ Godot 4.8 veya üstüyle açılır. İnternet gerekmez.
 2. Godot'ta **İçe Aktar** de, klasördeki `project.godot` dosyasını seç.
 3. İlk açılışta dosyalar hazırlanır, bir iki dakika sürebilir. Sonra oynat düğmesine bas.
 
-Eski sürüm varsa aynı klasörün üstüne yazma, yeni klasöre çıkar. Rahat ve Normal moddaki kayıtların yine durur.
+Eski sürüm varsa aynı klasörün üstüne yazma, yeni klasöre çıkar. Bu sürüm Godot listesinde **Cozy GPU Atölyesi AI** adıyla görünür. Eski kayıtların ilk açılışta kendiliğinden gelir.
 
 ## Modlar
 

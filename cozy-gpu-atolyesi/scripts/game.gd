@@ -5,6 +5,7 @@ signal changed
 
 const SETTINGS_PATH := "user://ayar.json"
 ## Her modun kaydı ayrıdır.
+const OLD_NAME := "Cozy GPU Atölyesi"
 const SAVES := {"rahat": "user://atolye.json", "normal": "user://normal.json", "ai": "user://ai.json"}
 
 const COLORS: Array[Dictionary] = [
@@ -114,8 +115,20 @@ var saving := true
 
 
 func _ready() -> void:
+	_bring_old_saves()
 	load_game()
 	_load_settings()
+
+
+## Oyunun adı değişince kayıt klasörü de değişir; eski adla yapılan kayıtları getirir.
+func _bring_old_saves() -> void:
+	var old := OS.get_user_data_dir().get_base_dir().path_join(OLD_NAME)
+	if old == OS.get_user_data_dir() or not DirAccess.dir_exists_absolute(old):
+		return
+	for path: String in SAVES.values() + [SETTINGS_PATH]:
+		var from := old.path_join(path.get_file())
+		if FileAccess.file_exists(from) and not FileAccess.file_exists(path):
+			DirAccess.copy_absolute(from, path)
 
 
 func normal() -> bool:

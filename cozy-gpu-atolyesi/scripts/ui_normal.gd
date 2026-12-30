@@ -52,7 +52,7 @@ func show_menu(on_pick: Callable) -> void:
 	title.add_theme_stylebox_override("panel", _paper(PAPER, 18))
 	title.rotation = -0.025
 	title.position = Vector2(40, 36)
-	title.add_child(label("Cozy GPU Atölyesi", 58))
+	title.add_child(label("Cozy GPU Atölyesi AI", 58))
 	_menu.add_child(title)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 22)
