@@ -1,0 +1,12 @@
+whoosh: "Whoosh" by qubodup, freesound.org/s/60013, CC0
+whoosh-deep: "Low Whoosh Bamboo 4" by Sadiquecat, freesound.org/s/706679, CC0
+boom: "sub bass 4 secondsssss.wav" by uzerx, freesound.org/s/59540, CC0
+riser: "Metallic Horror Riser FX.wav" by eldiariosonoro_, freesound.org/s/545798, CC0
+click: "hint.wav" by dland, freesound.org/s/320181, CC0
+pop: "Plop!" by Breviceps, freesound.org/s/447910, CC0
+notification: "Chime Notification" by Jofae, freesound.org/s/380482, CC0
+shutter: "iPhone Camera Capture.wav" by pooky1, freesound.org/s/431588, CC0
+glitch: "Glitch 01" by JacksonMiller0, freesound.org/s/237607, CC0
+impact: "JM_FX_Boom 01a.wav" by Julien_Matthey, freesound.org/s/201571, CC0
+typing: "Keyboard typing" by Breviceps, freesound.org/s/447909, CC0
+crowd: "Cheer 2.wav" by jayfrosting, freesound.org/s/333404, CC0
