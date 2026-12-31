@@ -285,7 +285,7 @@ function renderStyles() {
     if (e.target.closest('[data-del]')) { deleteStyle(e.target.closest('[data-del]').dataset.del); return; }
     pickedStyle = el.dataset.id; renderStyles();
     const st = allStyles().find(s => s.id === pickedStyle);
-    if (st && st.recipe) $('autoLen').value = Math.round(st.natural);
+    if (st && (st.recipe || st.action)) $('autoLen').value = Math.round(st.natural);
     musicChoices(st && st.song ? '__style' : $('autoMusic').value);
   });
   const cur = allStyles().find(s => s.id === pickedStyle);
@@ -360,9 +360,9 @@ $('autoGo').onclick = async () => {
   if (!ids.length) { out.className = 'status err'; out.textContent = 'Pick at least one clip.'; return; }
   out.className = 'status'; out.textContent = 'Editing…';
   try {
-    const r = await makeVideo({ style: st, mediaIds: ids, length: +$('autoLen').value || 30, musicId, styleSong, title: $('autoTitle').value.trim(), logos });
+    const r = await makeVideo({ style: st, mediaIds: ids, length: +$('autoLen').value || 30, musicId, styleSong, title: $('autoTitle').value.trim(), logos, onProg: t => { out.textContent = t; } });
     out.className = 'status ok';
-    out.textContent = `Made ${r.shots} shots, ${r.length.toFixed(1)}s${r.beat ? `, cut to the beat at ${r.bpm} BPM` : ''}. Press play.`;
+    out.textContent = `Made ${r.shots} shots, ${r.length.toFixed(1)}s${r.beat ? `, cut to the beat at ${r.bpm} BPM` : ''}${r.ff ? `, ${r.ff} fast-forwarded wait${r.ff > 1 ? 's' : ''}` : ''}. Press play.`;
     seek(0);
   } catch (e) { out.className = 'status err'; out.textContent = e.message; }
 };

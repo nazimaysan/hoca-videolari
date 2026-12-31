@@ -69,7 +69,129 @@ for (const r of RECIPES) {
     shots: { median: all[all.length >> 1], p25: all[all.length >> 2], p75: all[(all.length * 3) >> 2] } });
 }
 
-export const allStyles = () => [...S.styles, ...RECIPES, ...BUILTIN];
+// ------------------------------------------------------------ action edit (home café / making-coffee reels)
+// Long raw phone takes: keep the moments with movement or sound, cut on the clink, fast-forward the waiting,
+// open on a short teaser of the pour, play the pour itself in slow motion, keep the real sound (ASMR).
+// Structure follows published filming guides for coffee reels (hook first, slow pour, real-time hands, 15–30 s).
+export const ACTION_STYLES = [
+  { id: 'a-cafe', name: 'Home café ASMR', aspect: '9:16', action: true, beat: false, caption: 'minimal', punch: 0.04,
+    desc: 'Opens on the pour, cuts on the sounds, fast-forwards the waiting, slow-motion pour, real sound',
+    grade: { bright: 0.05, contrast: 0.08, sat: 0.1, temp: 0.15, tint: 0, shadow: null, high: '#ffd9a8', split: 0.2 },
+    shots: { median: 0.95, p25: 0.7, p75: 1.3 }, trans: { type: 'none', dur: 0.2 }, hero: 2.4, heroSpeed: 0.7, teaser: 0.9, ff: { speed: 4, shot: 1.4, minIdle: 5 }, natural: 20 },
+];
+
+// how much is happening in a clip, every half second: picture change + loudness + sharp sounds
+async function actionMap(m, onProg) {
+  if (m.actionMap) return m.actionMap;
+  const bin = 0.5, dur = m.dur, nb = Math.max(1, Math.ceil(dur / bin));
+  const mot = new Float32Array(nb), loud = new Float32Array(nb), hits = new Float32Array(nb);
+  if (m.type === 'video') {
+    const url = URL.createObjectURL(m.blob);
+    const v = document.createElement('video'); v.muted = true; v.playsInline = true; v.preload = 'auto'; v.src = url;
+    await once(v, 'loadedmetadata');
+    const fps = Math.min(4, Math.max(1, 300 / dur)), n = Math.max(2, Math.floor(dur * fps));
+    const aw = 48, ah = Math.max(16, Math.round(48 * v.videoHeight / v.videoWidth));
+    const c = document.createElement('canvas'); c.width = aw; c.height = ah; const x = c.getContext('2d', { willReadFrequently: true });
+    let prev = null; const cnt = new Float32Array(nb);
+    for (let i = 0; i < n; i++) {
+      const t = Math.min(dur - 0.05, i / fps + 0.02); v.currentTime = t; await once(v, 'seeked');
+      x.drawImage(v, 0, 0, aw, ah); const d = x.getImageData(0, 0, aw, ah).data;
+      const g = new Float32Array(aw * ah); for (let j = 0, k = 0; j < d.length; j += 4, k++) g[k] = (d[j] + d[j + 1] + d[j + 2]) / 765;
+      if (prev) { let s = 0; for (let k = 0; k < g.length; k++) s += Math.abs(g[k] - prev[k]); const b = Math.min(nb - 1, Math.floor(t / bin)); mot[b] += s / g.length; cnt[b]++; }
+      prev = g;
+      if (onProg && i % 10 === 0) onProg(`Watching ${m.name}… ${Math.round(i / n * 100)}%`);
+    }
+    for (let b = 0; b < nb; b++) mot[b] = cnt[b] ? mot[b] / cnt[b] : (b ? mot[b - 1] : 0);
+    v.removeAttribute('src'); v.load(); URL.revokeObjectURL(url);
+    try {
+      const ab = await decodeAudio(m.blob); const ch = ab.getChannelData(0), sr = ab.sampleRate;
+      for (let b = 0; b < nb; b++) { const a = Math.floor(b * bin * sr), e = Math.min(ch.length, Math.floor((b + 1) * bin * sr)); let q = 0; for (let j = a; j < e; j += 4) q += ch[j] * ch[j]; loud[b] = Math.sqrt(q / Math.max(1, (e - a) / 4)); }
+      for (const o of beatInfo(ab).onsets) { const b = Math.floor(o / bin); if (b < nb) hits[b]++; }
+      m.onsets = beatInfo(ab).onsets;
+    } catch { m.onsets = []; }
+  } else { mot.fill(0.05); m.onsets = []; }
+  const p90 = a => { const s = [...a].sort((x, y) => x - y); return s[Math.floor(s.length * 0.9)] || 1e-6; };
+  const pm = p90(mot) || 1e-6, pl = p90(loud) || 1e-6;
+  const score = Array.from({ length: nb }, (_, b) => 0.65 * Math.min(1.5, mot[b] / pm) + 0.35 * Math.min(1.5, loud[b] / pl) + 0.15 * Math.min(2, hits[b]));
+  m.actionMap = { bin, score, loud: Array.from(loud, v => v / pl), mot: Array.from(mot, v => v / pm) };
+  return m.actionMap;
+}
+
+async function makeActionEdit(style, vids, music, total, title, r, onProg) {
+  const plan = [];
+  const len = () => { const { p25, median, p75 } = style.shots; const u = r(); return u < 0.5 ? p25 + (median - p25) * u * 2 : median + (p75 - median) * (u - 0.5) * 2; };
+  const snap = (m, t) => { const o = (m.onsets || []).filter(x => Math.abs(x - t) < 0.25).sort((a, b) => Math.abs(a - t) - Math.abs(b - t))[0]; return o !== undefined ? Math.max(0, o - 0.04) : t; };
+  for (let ci = 0; ci < vids.length; ci++) {
+    const m = vids[ci];
+    if (m.type !== 'video') { plan.push({ m, in: 0, d: 1.2, sp: 1, score: 1 }); continue; }
+    const { bin, score, loud, mot } = await actionMap(m, onProg);
+    const thr = 0.55; const runs = []; let st = -1;
+    score.forEach((v, b) => { const on = v >= thr; if (on && st < 0) st = b; if ((!on || b === score.length - 1) && st >= 0) { runs.push({ a: st * bin, b: (on ? b + 1 : b) * bin, on: true }); st = -1; } });
+    // idle gaps between active runs
+    const all = []; let last = 0;
+    for (const u of runs) { if (u.a - last > 0) all.push({ a: last, b: u.a, on: false }); all.push(u); last = u.b; }
+    if (m.dur - last > 0) all.push({ a: last, b: m.dur, on: false });
+    // the pour: steady sound with a still camera, late in the last clip
+    let hero = null;
+    if (ci === vids.length - 1 && m.dur > style.hero * 2) {
+      let best = -Infinity; const w = Math.ceil(style.hero / bin);
+      for (let k = 0; k + w < score.length; k++) {
+        let q = 0; for (let j = k; j < k + w; j++) q += Math.min(1, loud[j]) - 0.8 * Math.min(1.5, mot[j]);
+        q = q / w + 0.8 * k / score.length; if (q > best) { best = q; hero = k * bin; }
+      }
+    }
+    const from = plan.length;
+    for (const u of all) {
+      const R = u.b - u.a;
+      if (!u.on) {
+        if (R >= style.ff.minIdle) { const span = Math.min(R - 0.5, style.ff.speed * style.ff.shot); plan.push({ m, in: u.a + (R - span) / 2, d: span / style.ff.speed, sp: style.ff.speed, ff: true, score: 1.4 }); }
+        continue;
+      }
+      let t = u.a;
+      while (t < u.b - 0.4) {
+        const L = Math.min(len(), u.b - t);
+        if (L < 0.4) break;
+        const a = snap(m, t); const k = Math.floor(a / bin);
+        plan.push({ m, in: a, d: L, sp: 1, score: score[k] || 0 });
+        t = a + L + L * 1.2;      // jump cut: skip a little between shots
+      }
+    }
+    // the pour and the clip's last moment (the mug picked, the full cup) always stay; they replace what they overlap
+    const keep = [];
+    if (hero !== null) keep.push({ m, in: hero, d: style.hero / style.heroSpeed, sp: style.heroSpeed, hero: true, score: 9 });
+    if (m.dur > 4) keep.push({ m, in: m.dur - 1.4, d: 1.3, sp: 1, end: true, score: 9 });
+    const own = plan.splice(from).filter(x => !keep.some(k => x.in < k.in + k.d * k.sp && k.in < x.in + x.d * x.sp));
+    plan.push(...own.concat(keep).sort((p, q) => p.in - q.in));
+  }
+  if (!plan.length) throw new Error('Could not find any moments in these clips.');
+  // hook: a glimpse of the pour before the story starts
+  const pour = plan.find(x => x.hero);
+  if (pour && plan[0] !== pour) plan.unshift({ m: pour.m, in: pour.in + 0.7, d: style.teaser, sp: 1, hook: true, score: 9 });
+  for (const x of plan) if (x.m.type === 'video') x.in = Math.max(0, Math.min(x.in, x.m.dur - x.d * x.sp - 0.05));
+  const left = m => plan.filter(x => x.m === m && !x.hook).length;
+  // fit the target length: drop the weakest shots (never the first, the pour or the last)
+  const dur = () => plan.reduce((n, x) => n + x.d, 0);
+  while (dur() > total + 0.3 && plan.length > 3) {
+    let w = -1, ws = Infinity; plan.forEach((x, i) => { if (i && !x.hero && !x.hook && !x.end && left(x.m) > 3 && !(x.ff && plan.filter(y => y.ff).length < 2) && x.score < ws) { ws = x.score; w = i; } });
+    if (w < 0) break; plan.splice(w, 1);
+  }
+  S.project.aspect = style.aspect;
+  S.project.clips = S.project.clips.filter(c => c.track === 'overlay' && !c.auto);
+  let at = 0;
+  plan.forEach((x, n) => {
+    const c = makeClip({ type: x.m.type, mediaId: x.m.id, track: 'v1', start: +at.toFixed(3), dur: +x.d.toFixed(3), in: +x.in.toFixed(3), speed: x.sp, fit: 'fill',
+      grade: Object.assign(defaultGrade(), style.grade), volume: music ? 0 : (x.ff ? 0.5 : 1), trans: { type: 'none', dur: 0.2 }, fx: n === plan.length - 1 ? { out: 0.4 } : {} });
+    if (!x.ff && style.punch) { const zin = n % 2 === 0; c.kf.scale = [{ t: 0, v: zin ? 1 : 1 + style.punch }, { t: +x.d.toFixed(3), v: zin ? 1 + style.punch : 1 }]; }
+    S.project.clips.push(c); at += x.d;
+  });
+  if (music) S.project.clips.push(makeClip({ type: 'audio', mediaId: music.id, track: 'a1', start: 0, dur: Math.min(at, music.dur), in: 0, volume: 0.6 }));
+  if (title) { const [, PH] = dims(); S.project.clips.push(makeClip({ type: 'caption', track: 'cap', start: 0, dur: Math.min(3, at), text: title, style: style.caption, y: -PH * 0.33, size: 58, trans: { type: 'fade', dur: 0.3 } })); }
+  S.sel = null; S.t = 0;
+  commit(); emit('aspect');
+  return { shots: plan.length, length: at, beat: false, ff: plan.filter(x => x.ff).length };
+}
+
+export const allStyles = () => [...S.styles, ...RECIPES, ...ACTION_STYLES, ...BUILTIN];
 
 // ------------------------------------------------------------ analysis
 const once = (el, ev) => new Promise((res, rej) => { const a = () => { el.removeEventListener(ev, a); res(); }; el.addEventListener(ev, a); el.addEventListener('error', () => rej(new Error('Could not read video')), { once: true }); });
@@ -310,13 +432,14 @@ async function makeRecipe(style, vids, music, total, title, r, logos = [], style
   return { shots: plan.length, length: at, beat: !!bpm, bpm: bpm && Math.round(bpm) };
 }
 
-export async function makeVideo({ style, mediaIds, length, musicId, title, logos, styleSong }) {
+export async function makeVideo({ style, mediaIds, length, musicId, title, logos, styleSong, onProg }) {
   const r = rnd(Date.now() & 0xffff);
   const vids = mediaIds.map(id => S.media.get(id)).filter(m => m && (m.type === 'video' || m.type === 'image'));
   if (!vids.length) throw new Error('Pick at least one video or photo.');
   const music = musicId ? S.media.get(musicId) : null;
   const total = Math.max(3, Math.min(length || 30, 600));
   if (style.recipe) return makeRecipe(style, vids, music, total, title, r, logos, styleSong);
+  if (style.action) return makeActionEdit(style, vids, music, total, title, r, onProg);
   // shot lengths
   let lens = [];
   const sampleLen = () => {
