@@ -1,0 +1,64 @@
+<!doctype html><style>body{margin:0;background:#000}</style><script type="module">
+import * as T from './three.module.js';
+const W=1280,H=720,r=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});r.setSize(W,H);r.shadowMap.enabled=true;r.shadowMap.type=T.PCFSoftShadowMap;r.toneMapping=T.ACESFilmicToneMapping;r.toneMappingExposure=1.12;document.body.append(r.domElement);
+const s=new T.Scene();s.background=new T.Color('#d9bd9c');
+const cam=new T.PerspectiveCamera(26,W/H,.1,50);
+s.add(new T.HemisphereLight('#fff1dc','#8a5a38',1.25));
+const sun=new T.DirectionalLight('#ffdcae',3.6);sun.position.set(-5,5.2,4);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);Object.assign(sun.shadow.camera,{left:-6,right:6,top:6,bottom:-6});sun.shadow.radius=5;s.add(sun);
+const std=(c,o={})=>new T.MeshStandardMaterial({color:c,roughness:.7,...o});
+// table with a drawn wood grain
+const cv=document.createElement('canvas');cv.width=1024;cv.height=512;const g=cv.getContext('2d');g.fillStyle='#a8734a';g.fillRect(0,0,1024,512);let sd=7;const R=()=>(sd=(sd*16807)%2147483647)/2147483647;
+for(let i=0;i<420;i++){g.strokeStyle=`rgba(${R()>.5?'70,38,18':'214,160,110'},${.05+R()*.13})`;g.lineWidth=.6+R()*2.4;const y=R()*512;g.beginPath();g.moveTo(0,y);g.bezierCurveTo(300,y+R()*26-13,700,y+R()*26-13,1024,y+R()*10-5);g.stroke()}
+const wood=new T.CanvasTexture(cv);wood.colorSpace=T.SRGBColorSpace;wood.wrapS=wood.wrapT=T.RepeatWrapping;wood.repeat.set(2,1.4);
+const table=new T.Mesh(new T.BoxGeometry(16,.4,6),std('#fff',{map:wood,roughness:.5}));table.position.set(0,-.2,.3);table.receiveShadow=true;s.add(table);
+const wall=new T.Mesh(new T.PlaneGeometry(24,12),std('#e6cfb2',{roughness:1}));wall.position.set(0,4,-2.7);wall.receiveShadow=true;s.add(wall);
+// window bars that throw a shadow on the wall
+for(const [x,y,w,h] of [[-3.1,3.7,.16,5],[-4.1,4.6,3,.14]]){const m=new T.Mesh(new T.BoxGeometry(w,h,.1),std('#fff'));m.position.set(x,y,3);m.castShadow=true;m.layers.set(1);m.castShadow=true;s.add(m)}sun.shadow.camera.layers?.enable(1);
+// a plant and a coffee bag out of focus at the back
+const pot=new T.Mesh(new T.CylinderGeometry(.42,.32,.7,32),std('#c96f4a'));pot.position.set(2.75,.35,-1.5);pot.castShadow=true;s.add(pot);
+for(let i=0;i<17;i++){const l=new T.Mesh(new T.SphereGeometry(.3,14,10),std(i%2?'#5f7d4b':'#76935a'));const a=i*2.4,q=.12+.05*(i%7);l.scale.set(.42,1.25,.12);l.position.set(2.75+Math.cos(a)*q*1.6,.98+(i%6)*.16,-1.5+Math.sin(a)*q);l.rotation.set(Math.sin(a)*.6,a,-Math.cos(a)*.75);l.castShadow=true;s.add(l)}
+const jar=new T.Mesh(new T.CylinderGeometry(.44,.44,1.05,40),std('#4a2a1a',{roughness:.35}));jar.position.set(-2.75,.53,-1.45);jar.castShadow=true;s.add(jar);const lid=new T.Mesh(new T.CylinderGeometry(.47,.47,.16,40),std('#efe3d2'));lid.position.set(-2.75,1.13,-1.45);lid.castShadow=true;s.add(lid);
+// the glass
+const cup=new T.Group();s.add(cup);const top=1.75,rad=y=>.5+.13*y/top;
+const pts=[[0,.02],[.46,.02],[.5,.06],[rad(0)+.04,.12],[rad(top)+.04,top],[rad(top),top+.015],[rad(top)-.035,top],[rad(0)-.03,.16],[0,.14]].map(p=>new T.Vector2(...p));
+const gm=new T.ShaderMaterial({transparent:true,depthWrite:false,side:T.DoubleSide,vertexShader:`varying vec3 n,v;varying float h;void main(){vec4 p=modelViewMatrix*vec4(position,1.);n=normalize(normalMatrix*normal);v=normalize(-p.xyz);h=position.y;gl_Position=projectionMatrix*p;}`,fragmentShader:`varying vec3 n,v;varying float h;void main(){vec3 q=normalize(n);float f=pow(1.-abs(dot(q,v)),2.4);float a=.07+.6*f;float l=smoothstep(.055,.0,abs(q.x+.62))*.5*smoothstep(.1,.3,h)+smoothstep(.03,.0,abs(q.x-.72))*.25;gl_FragColor=vec4(mix(vec3(.93,.9,.85),vec3(1.),l),a+l);}`});
+const glass=new T.Mesh(new T.LatheGeometry(pts,96),gm);glass.renderOrder=5;cup.add(glass);const shade=new T.Mesh(new T.CylinderGeometry(.56,.5,.35,32),new T.MeshBasicMaterial({colorWrite:false,depthWrite:false}));shade.position.y=.2;shade.castShadow=true;cup.add(shade);
+// the drink: coffee, with milk that falls and clouds
+const lm=new T.ShaderMaterial({uniforms:{milk:{value:0},t:{value:0},top:{value:1},face:{value:0}},vertexShader:`varying vec3 p,n,v;void main(){p=position;p.y=(modelMatrix*vec4(position,1.)).y;n=normalize(normalMatrix*normal);vec4 q=modelViewMatrix*vec4(position,1.);v=normalize(-q.xyz);gl_Position=projectionMatrix*q;}`,fragmentShader:`uniform float milk,t,top;varying vec3 p,n,v;
+float h3(vec3 x){return fract(sin(dot(x,vec3(12.9,78.2,37.7)))*43758.5);}float ns(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(mix(mix(h3(i),h3(i+vec3(1,0,0)),f.x),mix(h3(i+vec3(0,1,0)),h3(i+vec3(1,1,0)),f.x),f.y),mix(mix(h3(i+vec3(0,0,1)),h3(i+vec3(1,0,1)),f.x),mix(h3(i+vec3(0,1,1)),h3(i+vec3(1,1,1)),f.x),f.y),f.z);}
+float fb(vec3 x){return .5*ns(x)+.27*ns(x*2.1)+.15*ns(x*4.3)+.08*ns(x*8.7);}
+void main(){vec3 q=normalize(n);float y=p.y;vec3 w=vec3(p.x*2.6,y*1.5+t*.35,p.z*2.6);float d=fb(w+1.7*vec3(fb(w+t*.12),fb(w*1.2+9.),fb(w+4.)));
+float reach=mix(1.95,-.35,smoothstep(0.,.75,milk));float cloud=smoothstep(-.1,.16,(y-reach)*.8+(d-.5)*1.7)*smoothstep(0.,.05,milk);float full=smoothstep(.72,1.,milk);
+vec3 cof=mix(vec3(.10,.028,.008),vec3(.27,.09,.025),smoothstep(.0,1.6,y)*.5+.35*d*.6);vec3 mk=mix(vec3(.93,.82,.66),vec3(.72,.46,.26),smoothstep(.35,.75,d));vec3 c=mix(cof,mk,cloud*.93);c=mix(c,mix(vec3(.46,.24,.11),vec3(.80,.58,.38),smoothstep(.1,1.45,y+(d-.5)*.7)),full);
+if(q.y>.0&&abs(p.y-top)<.02){c=mix(c,vec3(.95,.86,.72),.25*step(.05,milk)+.1);}
+float li=.62+.5*max(0.,dot(q,normalize(vec3(-.6,.5,.6))));float f=pow(1.-max(0.,dot(q,v)),3.);gl_FragColor=vec4(pow(c,vec3(1.9))*li*1.15+f*.06,1.);
+#include <tonemapping_fragment>
+#include <colorspace_fragment>
+}`});
+let liq=null;const setL=h=>{if(liq){cup.remove(liq);liq.geometry.dispose();liq=null}if(h<=.02)return;const y=.16+h;liq=new T.Mesh(new T.CylinderGeometry(rad(y)-.04,rad(0)-.035,h,80),lm);liq.position.y=.16+h/2;lm.uniforms.top.value=y;cup.add(liq)};
+// ice
+const im=new T.MeshPhysicalMaterial({color:'#eaf4f7',roughness:.12,transparent:true,opacity:.5,clearcoat:1});const ice=[...Array(7)].map((_,i)=>{const m=new T.Mesh(new T.BoxGeometry(.34,.34,.34,2,2,2),im);m.renderOrder=3;m.castShadow=true;cup.add(m);return m});const slot=[[-.18,.36,.1],[.2,.38,-.08],[-.05,.72,-.14],[.2,.8,.14],[-.2,1.06,.08],[.12,1.16,-.1],[.02,1.46,.12]];
+const setI=(n,drop,float)=>ice.forEach((m,i)=>{m.visible=i<n;const [x,y,z]=slot[i];let yy=y;if(i===n-1&&drop<1)yy=y+(1-drop*drop)*2.2;else if(float)yy=y+Math.sin(float*2+i)*.012;m.position.set(x,yy,z);m.rotation.set(i*.9+(i===n-1?(1-drop)*2:0),i*1.7,i*.6)});
+// jug and stream
+const jug=new T.Group();s.add(jug);const jm=std('#f4ead9',{roughness:.3,side:T.DoubleSide}),jb=new T.Mesh(new T.LatheGeometry([[0,0],[.42,0],[.5,.12],[.46,.6],[.36,.9],[.42,1.05]].map(p=>new T.Vector2(...p)),64),jm);jb.castShadow=true;jug.add(jb);const jh=new T.Mesh(new T.TorusGeometry(.27,.055,16,40,Math.PI*1.1),jm);jh.position.set(.5,.52,0);jh.rotation.z=-Math.PI*.55;jh.castShadow=true;jug.add(jh);
+const stream=new T.Mesh(new T.BufferGeometry(),std('#fff',{roughness:.25}));stream.castShadow=true;s.add(stream);
+const lip=new T.Vector3(.42,2.62,0);const pour=(col,lvl,t,w,a)=>{const on=a>0;jug.visible=stream.visible=on;if(!on)return;jm.color.set(col==='milk'?'#f4ead9':'#3a3431');stream.material.color.set(col==='milk'?'#fff6e6':'#32140a');const tilt=1.95;jug.rotation.set(0,0,tilt);const l=new T.Vector3(-.42,1.05,0).applyAxisAngle(new T.Vector3(0,0,1),tilt);jug.position.set(lip.x-l.x+.02,lip.y-l.y,0);
+const P=[];const y1=.16+lvl;for(let i=0;i<=14;i++){const u=i/14;P.push(new T.Vector3(lip.x-.40*Math.pow(u,.45)+Math.sin(u*9-t*16)*.007*u,lip.y+.03-(lip.y-y1+.03)*Math.pow(u,1.35)*Math.min(1,a)-0,Math.cos(u*7-t*13)*.006*u))}stream.geometry.dispose();const G=new T.TubeGeometry(new T.CatmullRomCurve3(P),50,w,14);const q=G.attributes.position;stream.geometry=G};
+const straw=new T.Mesh(new T.CylinderGeometry(.045,.045,2.5,20),std('#8c3b22',{roughness:.4}));straw.castShadow=true;s.add(straw);
+const E=x=>x*x*(3-2*x),C=(x)=>Math.max(0,Math.min(1,x));
+// [start, camera, drawing]
+const cams={a:[[0,1.55,7.6],[0,1.28,0]],b:[[0,1.62,5.7],[0,1.16,0]]};
+const S=[
+[0,'b',u=>{setL(1.36);lm.uniforms.milk.value=.3+u*.28;setI(7,1,u*3);pour('milk',1.36,u*1.3,.05,1)}],
+[1.3,'a',u=>{const k=C(u*2.2);cup.position.x=(1-E(k))*2.6;setL(0);setI(0,1);pour('',0,0,0,0)}],
+[2.2,'a',u=>{setL(0);setI(1+(u>.45),C(u<.45?u/.38:(u-.45)/.38));pour('',0,0,0,0)}],
+[3.05,'a',u=>{setL(0);setI(5+(u>.45),C(u<.45?u/.38:(u-.45)/.38));pour('',0,0,0,0)}],
+[3.8,'a',u=>{setL(.06+u*.2);setI(7,1);pour('coffee',.06+u*.2,u,.036,C(u*5)+.01)}],
+[4.7,'b',u=>{setL(.44+u*.2);setI(7,1);pour('coffee',.44+u*.2,u+2,.036,1)}],
+[5.6,'a',u=>{setL(.82+u*.1);setI(7,1);pour('coffee',.9,u+4,.03*(1-u*.4),u>.72?0:1)}],
+[6.5,'b',u=>{setL(.94+u*.42);lm.uniforms.milk.value=u*.56;setI(7,1,u*4);pour('milk',.94+u*.42,u*3.6,.05,u>.93?0:C(u*12)+.01)}],
+[10.1,'a',u=>{setL(1.38);lm.uniforms.milk.value=.6+u*.4;setI(7,1,u*8);pour('',0,0,0,0);straw.visible=true;const a=u*11;straw.position.set(Math.cos(a)*.16+.1,1.62,Math.sin(a)*.16);straw.rotation.set(Math.sin(a)*.1,0,-.16-Math.cos(a)*.1)}],
+[11.3,'b',u=>{setL(1.38);lm.uniforms.milk.value=.92;setI(7,1,1);pour('',0,0,0,0);straw.visible=true;straw.position.set(.24,1.72,-.05);straw.rotation.set(0,0,-.2)}],
+[13,'b',()=>{}]];
+window.cuts=S.map(x=>x[0]);window.draw=t=>{let i=S.length-2;while(S[i][0]>t)i--;const [a,c,f]=S[i],u=(t-a)/(S[i+1][0]-a);cup.position.x=0;lm.uniforms.milk.value=0;lm.uniforms.t.value=t;straw.visible=false;f(u);const [p,l]=cams[c];cam.position.set(...p);if(i===S.length-2||i===0)cam.position.z-=u*.22;cam.lookAt(...l);r.render(s,cam)};window.ok=1;
+</script>

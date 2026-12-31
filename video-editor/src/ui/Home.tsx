@@ -2,18 +2,19 @@ import { useRef, useState } from 'react';
 import { ArrowRight, ChevronRight, Plus, Scissors, Trash2 } from 'lucide-react';
 import { MODELS, type ModelId } from '../ai/claude';
 import { duration, SIZES, type Ratio } from '../project/ops';
-import { RECIPES, type Recipe } from '../skills/recipes';
+import { KIND_OF, RECIPES, type Recipe } from '../skills/recipes';
 import { useSkills, type Skill } from '../skills/store';
 import type { Doc } from './App';
 import { Choice, clock, uidSkill } from './bits';
 
-const KINDS = ['Football edit', 'Motion graphics', 'Story Short', 'Film edit'] as const;
-const HINT: Record<string, string> = { 'Football edit': 'A 20 second edit of a free kick, slow before the strike, then fast cuts on the drop', 'Motion graphics': 'A phone spins in, wakes up and opens my app, then three features appear', 'Story Short': 'A 40 second story about a coach who shrinks a little every day', 'Film edit': 'A calm, sad character edit with long shots that speed up at the chorus' };
+const KINDS = ['Football edit', 'Motion graphics', 'Story Short', 'Film edit', 'Coffee and food'] as const;
+const HINT: Record<string, string> = { 'Coffee and food': 'My morning latte, from the empty cup to the last pour, about 20 seconds with the real sounds', 'Football edit': 'A 20 second edit of a free kick, slow before the strike, then fast cuts on the drop', 'Motion graphics': 'A phone spins in, wakes up and opens my app, then three features appear', 'Story Short': 'A 40 second story about a coach who shrinks a little every day', 'Film edit': 'A calm, sad character edit with long shots that speed up at the chorus' };
 const KEY = 'firstcut-draft', draft = () => { try { return localStorage.getItem(KEY) ?? ''; } catch { return ''; } }, keep = (v: string) => { try { localStorage.setItem(KEY, v); } catch { /* storage is off */ } };
 
 export function Home({ saved, error, onCreate, onOpen, onDelete, onTeach }: { onTeach: (s: Skill | null) => void; saved: Doc[] | null; error: string; onCreate: (o: { prompt: string; ratio: Ratio; kind: string; model: ModelId; manual?: boolean; skill: Skill | null }) => void; onOpen: (d: Doc) => void; onDelete: (id: string) => void }) {
   const [prompt, setPrompt] = useState(draft), [kind, setKind] = useState<string>(KINDS[0]), [ratio, setRatio] = useState<Ratio>('9:16'), [model, setModel] = useState<ModelId>(MODELS[0].id), [asking, setAsking] = useState(''), [use, setUse] = useState(''), { list: skills } = useSkills(), skill: Skill | null = skills.find((x) => x.id === use) ?? RECIPES.find((x) => x.id === use) ?? null, box = useRef<HTMLTextAreaElement>(null);
-  const pick = (r: Recipe) => { if (use === r.id) return setUse(''); setUse(r.id); box.current?.focus({ preventScroll: true }); scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' }); };
+  const choose = (id: string) => { setUse(id); if (KIND_OF[id]) setKind(KIND_OF[id]); };
+  const pick = (r: Recipe) => { if (use === r.id) return setUse(''); choose(r.id); box.current?.focus({ preventScroll: true }); scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' }); };
   const go = (manual?: boolean) => { keep(''); onCreate({ prompt: prompt.trim(), ratio, kind, model, manual, skill: skill && { id: skill.id, name: skill.name, summary: skill.summary, rules: skill.rules, facts: skill.facts, from: skill.from, updated: skill.updated } }); };
   return <main className="home">
     <header className="brand"><Scissors /><b>Firstcut</b></header>
@@ -21,7 +22,7 @@ export function Home({ saved, error, onCreate, onOpen, onDelete, onTeach }: { on
       <h1><label htmlFor="prompt">What are we cutting?</label></h1>
       <textarea ref={box} id="prompt" rows={4} value={prompt} placeholder={HINT[kind]} onChange={(e) => { setPrompt(e.target.value); keep(e.target.value); }} />
       <Choice label="Kind of video" value={kind} options={KINDS} onChange={setKind} />
-      <div><span className="label">Edit style</span><Choice label="Edit style" value={skill ? use : ''} options={[{ value: '', name: 'Find one for me' }, ...RECIPES.map((x) => ({ value: x.id, name: x.name })), ...skills.map((x) => ({ value: x.id, name: x.name }))]} onChange={setUse} />{skill?.summary && <small>{skill.summary}</small>}</div>
+      <div><span className="label">Edit style</span><Choice label="Edit style" value={skill ? use : ''} options={[{ value: '', name: 'Find one for me' }, ...RECIPES.map((x) => ({ value: x.id, name: x.name })), ...skills.map((x) => ({ value: x.id, name: x.name }))]} onChange={choose} />{skill?.summary && <small>{skill.summary}</small>}</div>
       <div className="pair"><div><span className="label">Format</span><Choice label="Format" value={ratio} options={Object.keys(SIZES) as Ratio[]} onChange={setRatio} /></div>
         <div><span className="label">Made by</span><Choice label="Made by" value={model} options={MODELS.map((m) => ({ value: m.id, name: m.name }))} onChange={setModel} /><small>{MODELS.find((m) => m.id === model)!.note}</small></div></div>
       <button className="button wide" disabled={!prompt.trim()}>{skill ? 'Continue' : 'Find references'}<ArrowRight /></button>
